@@ -1,9 +1,7 @@
-from langgraph.checkpoint.memory import InMemorySaver
 from langchain_ollama import ChatOllama
-
 from config.settings import settings
 
-def create_gen_llm():
+def create_gen_llm() -> ChatOllama:
     return ChatOllama(
         model=settings.model_name,
         temperature=settings.temperature,
@@ -12,5 +10,10 @@ def create_gen_llm():
         keep_alive=settings.keep_alive
     )
 
-def create_eval_llm(model: str = "qwen2.5:14b"):
-    return ChatOllama(model=model, temperature=0.0, num_ctx=8192, keep_alive=0)
+def create_eval_llm(model: str = "qwen2.5:14b") -> ChatOllama:
+    return ChatOllama(
+        model=model, 
+        temperature=0.0, 
+        num_ctx=8192, 
+        keep_alive=0
+    )

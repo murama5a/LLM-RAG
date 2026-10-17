@@ -1,7 +1,10 @@
 venv/
+.venv/
 __pycache__/
-*.pyc
+.mypy_cache/
 documents/
 faiss_local/
+.vscode
 *.csv
+*.pyc
 .env

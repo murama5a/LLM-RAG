@@ -1,19 +1,21 @@
+from __future__ import annotations
 from langchain_huggingface import HuggingFaceEmbeddings
 from langchain_ollama import OllamaEmbeddings
-from typing import List
 
 class NomicOllamaEmbeddings(OllamaEmbeddings):
-    def embed_documents(self, texts: List[str]) -> List[List[float]]:
+    def embed_documents(self, texts: list[str]) -> list[list[float]]:
         prefixed_texts = [f"search_document: {text}" for text in texts]
         return super().embed_documents(prefixed_texts)
 
-    def embed_query(self, text: str) -> List[float]:
+    def embed_query(self, text: str) -> list[float]:
         prefixed_text = f"search_query: {text}"
         return super().embed_query(prefixed_text)
 
-gen_embeddings = NomicOllamaEmbeddings(model="nomic-embed-text")
+def get_gen_embeddings() -> NomicOllamaEmbeddings:
+    return NomicOllamaEmbeddings(model="nomic-embed-text")
 
-eval_embeddings = HuggingFaceEmbeddings(
-    model_name="BAAI/bge-m3",
-    encode_kwargs={"normalize_embeddings": True}
-)
+def get_eval_embeddings() -> HuggingFaceEmbeddings:
+    return HuggingFaceEmbeddings(
+        model_name="BAAI/bge-m3",
+        encode_kwargs={"normalize_embeddings": True}
+    )

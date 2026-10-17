@@ -1,5 +1,11 @@
+from __future__ import annotations
 from pathlib import Path
-from langchain_community.document_loaders import PyPDFLoader, TextLoader, UnstructuredMarkdownLoader
+from langchain_core.documents import Document
+from langchain_community.document_loaders import (
+    PyPDFLoader, 
+    TextLoader, 
+    UnstructuredMarkdownLoader
+)
 
 LOADERS = {
     ".pdf": PyPDFLoader,
@@ -7,7 +13,7 @@ LOADERS = {
     ".md": UnstructuredMarkdownLoader
 }
 
-def load_documents(docs_dir: Path) -> list:
+def load_documents(docs_dir: Path) -> list[Document]:
     documents = []
     
     for file_path in docs_dir.rglob("*"):
@@ -22,8 +28,11 @@ def load_documents(docs_dir: Path) -> list:
         
         try:
             loader = loader_class(str(file_path))
-            documents.extend(loader.load())
-            print(f"Загружен {file_path.name}: {len(documents)} документов")
+            loaded = loader.load()
+            documents.extend(loaded)
+            print(
+                f"Загружен {file_path.name}: {len(loaded)} документов"
+            )
         except Exception as e:
             print(f"Ошибка при загрузке {file_path.name}: {e}")
     
