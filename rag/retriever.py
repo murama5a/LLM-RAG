@@ -2,19 +2,14 @@ from __future__ import annotations
 from langchain_community.vectorstores import FAISS
 from langchain_core.documents import Document
 from sentence_transformers import CrossEncoder
-from typing import Optional
+import numpy
 from config.settings import settings
 
-_reranker: Optional[CrossEncoder] = None
-
 def get_reranker() -> CrossEncoder:
-    global _reranker
-    if _reranker is None:
-        _reranker = CrossEncoder(
-            model_name_or_path="cross-encoder/ms-marco-MiniLM-L-6-v2",
-            token=settings.hf_token
-        )
-    return _reranker
+    return CrossEncoder(
+        model_name_or_path="cross-encoder/ms-marco-MiniLM-L-6-v2",
+        token=settings.hf_token
+    )
 
 def retrieve_top_k_results(
         index: FAISS, 
@@ -25,13 +20,17 @@ def retrieve_top_k_results(
     return retriever.invoke(query)
 
 def rerank_documents(
+        reranker: CrossEncoder,
         query: str, 
         docs: list[Document], 
         top_k: int = 5
 ) -> list[Document]:
-    reranker = get_reranker()
     pairs = [(query, doc.page_content) for doc in docs]
     scores = reranker.predict(pairs)
+    max_score = max(scores)
+    for i, doc in enumerate(docs):
+        doc.metadata["reranker_score"] = round(float(scores[i]),4)
+        doc.metadata["relative_score"] = round(float(scores[i]/max_score),4)
     ranked_docs = sorted(
         zip(docs, scores), 
         key=lambda x: x[1], 
