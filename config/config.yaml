@@ -1,0 +1,14 @@
+gen:
+  model: qwen3:8b
+  temperature: 0.1
+  top_p: 0.8
+  top_k: 20
+  keep_alive: 0
+  embedding_model: nomic-embed-text
+
+eval:
+  model: qwen2.5:14b
+  temperature: 0.0
+  num_ctx: 8192
+  keep_alive: 0
+  embedding_model: BAAI/bge-m3

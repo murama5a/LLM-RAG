@@ -6,7 +6,7 @@ services:
     extra_hosts:
       - "host.docker.internal:host-gateway"
     env_file:
-      - .env
+      - ./config/.env
     volumes:
       - ./documents:/app/documents
       - ./faiss_local:/app/faiss_local

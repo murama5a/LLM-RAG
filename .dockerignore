@@ -1,6 +1,7 @@
 virenv/
 venv/
 .venv/
+config/.env
 __pycache__/
 .mypy_cache/
 .git/

@@ -12,8 +12,7 @@ from rag import (
     get_or_generate_testset
 )
 
-BASE_DIR = Path(__file__).resolve().parent
-DOCS_DIR = BASE_DIR / "documents"
+DOCS_DIR = Path(__file__).resolve().parent / "documents"
 
 @asynccontextmanager
 async def lifespan(app: FastAPI) -> AsyncGenerator[None, None]:

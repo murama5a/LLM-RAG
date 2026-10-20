@@ -1,14 +1,16 @@
 from __future__ import annotations
 from langchain_community.vectorstores import FAISS
 from langchain_core.documents import Document
+from pydantic import SecretStr
 from sentence_transformers import CrossEncoder
-import numpy
 from config.settings import settings
 
 def get_reranker() -> CrossEncoder:
+    if isinstance(settings.hf_token, SecretStr):
+        token = settings.hf_token.get_secret_value()
     return CrossEncoder(
         model_name_or_path="cross-encoder/ms-marco-MiniLM-L-6-v2",
-        token=settings.hf_token
+        token=token
     )
 
 def retrieve_top_k_results(
