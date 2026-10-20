@@ -1,0 +1,13 @@
+virenv/
+venv/
+.venv/
+__pycache__/
+.mypy_cache/
+.git/
+.gitignore
+.vscode
+*.pyc
+README.md
+requirements.in
+requirements-dev.in
+requirements-dev.txt

@@ -8,3 +8,6 @@ faiss_local/
 *.csv
 *.pyc
 .env
+requirements.in
+requirements-dev.in
+requirements-dev.txt

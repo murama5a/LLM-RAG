@@ -1,0 +1,13 @@
+services:
+  rag-app:
+    build: .
+    ports:
+      - "8000:8000"
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    env_file:
+      - .env
+    volumes:
+      - ./documents:/app/documents
+      - ./faiss_local:/app/faiss_local
+      - ${HF_CACHE_PATH:-~/.cache/huggingface}:/root/.cache/huggingface
