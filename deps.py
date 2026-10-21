@@ -1,7 +1,8 @@
-from fastapi import Depends, Request
+from fastapi import Request
 from langchain_community.vectorstores import FAISS
-from sentence_transformers import CrossEncoder
 from langchain_ollama import ChatOllama
+from sentence_transformers import CrossEncoder
+
 
 def get_index(request: Request) -> FAISS:
     return request.app.state.index

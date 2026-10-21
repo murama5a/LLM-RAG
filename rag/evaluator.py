@@ -1,28 +1,33 @@
 from __future__ import annotations
-import pandas
-from pandas import DataFrame
+
+import logging
 from pathlib import Path
 from typing import cast
-from langchain_ollama import ChatOllama
-from langchain_huggingface import HuggingFaceEmbeddings
-from langchain_ollama import OllamaEmbeddings
+
+import pandas
 from langchain_core.documents import Document
-from ragas.embeddings import LangchainEmbeddingsWrapper
-from ragas.evaluation import EvaluationResult
-from ragas.testset import TestsetGenerator, Testset
-from ragas.llms import LangchainLLMWrapper
+from langchain_huggingface import HuggingFaceEmbeddings
+from langchain_ollama import ChatOllama, OllamaEmbeddings
+from pandas import DataFrame
 from ragas import (
-    RunConfig, 
-    evaluate, 
+    evaluate,
     EvaluationDataset,
+    RunConfig,
     SingleTurnSample
 )
+from ragas.embeddings import LangchainEmbeddingsWrapper
+from ragas.evaluation import EvaluationResult
+from ragas.llms import LangchainLLMWrapper
 from ragas.metrics import (
     Faithfulness,
-    ResponseRelevancy,
     LLMContextPrecisionWithReference,
     LLMContextRecall,
+    ResponseRelevancy
 )
+from ragas.testset import TestsetGenerator, Testset
+
+logger = logging.getLogger(__name__)
+
 
 def generate_testset(
         generator_llm: ChatOllama, 
@@ -31,10 +36,15 @@ def generate_testset(
 ) -> Testset:
     generator = TestsetGenerator(
         llm=LangchainLLMWrapper(generator_llm), 
-        embedding_model=LangchainEmbeddingsWrapper(generator_embeddings)
+        embedding_model=LangchainEmbeddingsWrapper(
+            generator_embeddings
+        )
     )
     
-    return cast(Testset, generator.generate_with_chunks(chunks, testset_size=10))
+    return cast(
+        Testset, 
+        generator.generate_with_chunks(chunks, testset_size=10)
+    )
 
 def get_or_generate_testset(
         generator_llm: ChatOllama, 
@@ -43,10 +53,10 @@ def get_or_generate_testset(
         path: str | Path = "testset.csv"
 ) -> DataFrame:
     if Path(path).exists():
-        print(f"Загружаю тестовый набор из {path}")
+        logger.info("Загружаю тестовый набор из %s", path)
         return pandas.read_csv(path, on_bad_lines='skip')
-    
-    print("Генерирую тестовый набор...")
+
+    logger.info("Генерирую тестовый набор...")
 
     testset = generate_testset(
         generator_llm, 
@@ -86,4 +96,5 @@ def evaluate_answer(
     
     scores = cast(EvaluationResult, result).to_pandas()
     scores.to_csv("ragas_report.csv", index=False)
+    
     print(scores.mean(numeric_only=True))

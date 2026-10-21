@@ -1,17 +1,23 @@
 from __future__ import annotations
+
+import logging
 from pathlib import Path
-from langchain_core.documents import Document
+
 from langchain_community.document_loaders import (
     PyPDFLoader, 
     TextLoader, 
     UnstructuredMarkdownLoader
 )
+from langchain_core.documents import Document
 
 LOADERS = {
     ".pdf": PyPDFLoader,
     ".txt": TextLoader,
     ".md": UnstructuredMarkdownLoader
 }
+
+logger = logging.getLogger(__name__)
+
 
 def load_documents(docs_dir: Path) -> list[Document]:
     documents = []
@@ -23,17 +29,27 @@ def load_documents(docs_dir: Path) -> list[Document]:
         loader_class = LOADERS.get(file_path.suffix.lower())
         
         if loader_class is None:
-            print(f"Пропускаю {file_path.name}: неподдерживаемый формат")
+            logger.info(
+                "Пропускаю %s: неподдерживаемый формат", 
+                file_path.name
+            )
             continue
         
         try:
             loader = loader_class(str(file_path))
             loaded = loader.load()
             documents.extend(loaded)
-            print(
-                f"Загружен {file_path.name}: {len(loaded)} документов"
+            
+            logger.info(
+                "Загружен %s: %d документов", 
+                file_path.name, 
+                len(loaded)
             )
         except Exception as e:
-            print(f"Ошибка при загрузке {file_path.name}: {e}")
+            logger.info(
+                "Ошибка при загрузке %s: %s", 
+                file_path.name, 
+                e
+            )
     
     return documents

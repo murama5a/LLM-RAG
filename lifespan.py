@@ -1,18 +1,28 @@
-from contextlib import asynccontextmanager
+import logging
 from collections.abc import AsyncGenerator
-from fastapi import FastAPI
+from contextlib import asynccontextmanager
 from pathlib import Path
-from llm.client import create_gen_llm, create_eval_llm
+
+from fastapi import FastAPI
+
+from llm.client import create_eval_llm, create_gen_llm
 from rag import (
-    load_documents, 
-    get_gen_embeddings, 
     get_eval_embeddings,
+    get_gen_embeddings, 
+    get_or_generate_testset,
     get_reranker, 
-    prepare_index,
-    get_or_generate_testset
+    load_documents, 
+    prepare_index
 )
 
 DOCS_DIR = Path(__file__).resolve().parent / "documents"
+
+logging.basicConfig(
+    level=logging.INFO,
+    format="%(asctime)s | %(levelname)s | %(name)s | %(message)s",
+)
+
+logger = logging.getLogger(__name__)
 
 @asynccontextmanager
 async def lifespan(app: FastAPI) -> AsyncGenerator[None, None]:
@@ -38,6 +48,6 @@ async def lifespan(app: FastAPI) -> AsyncGenerator[None, None]:
     )
 
     app.state.reranker = get_reranker()
-    print("Ресурсы успешно инициализированы")
+    logger.info("Ресурсы успешно инициализированы")
 
     yield

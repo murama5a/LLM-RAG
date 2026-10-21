@@ -1,4 +1,5 @@
 from fastapi import APIRouter, Request
+
 from rag import prepare_index
 from schemas.index import IndexRebuildResponse
 
@@ -6,6 +7,7 @@ router = APIRouter(
     prefix="/index", 
     tags=["index"]
 )
+
 
 @router.post("/rebuild", response_model=IndexRebuildResponse)
 def rebuild_index(request: Request):

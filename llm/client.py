@@ -1,5 +1,7 @@
 from langchain_ollama import ChatOllama
+
 from config.settings import settings
+
 
 def create_gen_llm() -> ChatOllama:
     return ChatOllama(

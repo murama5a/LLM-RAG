@@ -1,23 +1,24 @@
-from rag.loader import load_documents
 from rag.chunker import split_documents
-from rag.embeddings import get_gen_embeddings, get_eval_embeddings
-from rag.vectorstore import build_index
-from rag.retriever import get_reranker, retrieve_top_k_results, rerank_documents
-from rag.generator import generate_answer
-from rag.pipeline import retrieve_contexts, prepare_index
-from rag.evaluator import get_or_generate_testset, evaluate_answer
+from rag.embeddings import get_eval_embeddings, get_gen_embeddings, NomicOllamaEmbeddings
+from rag.evaluator import evaluate_answer, get_or_generate_testset
+from rag.generator import generate_answer 
+from rag.loader import load_documents
+from rag.reranker import get_reranker, rerank_documents
+from rag.retriever import retrieve_contexts, retrieve_top_k_results
+from rag.vectorstore import prepare_index
 
 __all__ = [
-    "load_documents", 
-    "split_documents",
-    "get_gen_embeddings",
-    "get_eval_embeddings",
-    "build_index",
-    "get_reranker",
-    "retrieve_top_k_results",
-    "rerank_documents",
+    "evaluate_answer",
     "generate_answer",
-    "retrieve_contexts",
-    "prepare_index",
+    "get_eval_embeddings",
+    "get_gen_embeddings",
     "get_or_generate_testset",
-    "evaluate_answer"]
+    "get_reranker",
+    "load_documents",
+    "NomicOllamaEmbeddings", 
+    "prepare_index",
+    "rerank_documents",
+    "retrieve_contexts",
+    "retrieve_top_k_results",
+    "split_documents"
+]

@@ -1,15 +1,18 @@
+from pathlib import Path
+
 from fastapi import APIRouter, Depends
 from langchain_community.vectorstores import FAISS
 from langchain_ollama import ChatOllama
 from sentence_transformers import CrossEncoder
-from pathlib import Path
-from rag import retrieve_contexts, generate_answer
-from deps import get_index, get_reranker, get_gen_llm
+
+from deps import get_gen_llm, get_index, get_reranker 
+from rag import generate_answer, retrieve_contexts 
 from schemas.query import QueryRequest, QueryResponse, Source
 
 router = APIRouter(
     tags=["query"]
 )
+
 
 @router.post("/query", response_model=QueryResponse)
 def query(

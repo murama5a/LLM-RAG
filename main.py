@@ -1,10 +1,12 @@
 from fastapi import FastAPI
+
 from lifespan import lifespan
-from routers import index, health, query
+from routers import health, index, query
 
 app = FastAPI(lifespan=lifespan)
-app.include_router(index.router)
+
 app.include_router(health.router)
+app.include_router(index.router)
 app.include_router(query.router)
 
 if __name__ == "__main__":

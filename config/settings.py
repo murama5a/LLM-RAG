@@ -1,12 +1,19 @@
+from pathlib import Path
+
 import yaml
 from langchain_core.prompts import ChatPromptTemplate
-from pathlib import Path
 from pydantic import BaseModel, Field, SecretStr
-from pydantic_settings import BaseSettings, SettingsConfigDict, YamlConfigSettingsSource, PydanticBaseSettingsSource
+from pydantic_settings import (
+    BaseSettings, 
+    PydanticBaseSettingsSource, 
+    SettingsConfigDict, 
+    YamlConfigSettingsSource
+)
 
 BASE_DIR = Path(__file__).resolve().parent.parent
 ENV_CONFIG = BASE_DIR / "config" / ".env"
 YAML_CONFIG = BASE_DIR / "config" / "config.yaml"
+
 
 class GenSettings(BaseModel):
     model: str = Field(default="qwen3:8b")
@@ -19,7 +26,7 @@ class GenSettings(BaseModel):
 class EvalSettings(BaseModel):
     model: str = Field(default="qwen2.5:14b")
     temperature: float = Field(default=0.0, ge=0.0, le=1.0)
-    num_ctx: int = Field(default=8192) 
+    num_ctx: int = Field(default=8192)
     keep_alive: int = Field(default=0)
     embedding_model: str = Field(default="BAAI/bge-m3")
 
@@ -64,19 +71,20 @@ class Settings(BaseSettings):
         )
 
     def get_active_prompt(self) -> ChatPromptTemplate:
-            prompt_path = BASE_DIR / "prompts" / self.active_prompt
+        prompt_path = BASE_DIR / "prompts" / self.active_prompt
             
-            if not prompt_path.exists():
-                raise FileNotFoundError(
-                     f"Промпт {self.active_prompt} не найден "
-                     f"по пути {prompt_path}"
+        if not prompt_path.exists():
+            raise FileNotFoundError(
+                f"Промпт {self.active_prompt} не найден "
+                f"по пути {prompt_path}"
             )
     
-            with open(prompt_path, "r", encoding="utf-8") as f:
-                prompts = yaml.safe_load(f)
+        with open(prompt_path, "r", encoding="utf-8") as f:
+            prompts = yaml.safe_load(f)
     
-            return ChatPromptTemplate.from_messages([
-                (msg["role"], msg["content"]) for msg in prompts["messages"]
-            ])
+        return ChatPromptTemplate.from_messages([
+            (msg["role"], msg["content"]) 
+            for msg in prompts["messages"]
+        ])
         
 settings = Settings()
