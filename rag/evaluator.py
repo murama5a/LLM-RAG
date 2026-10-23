@@ -49,7 +49,7 @@ def generate_testset(
 def get_or_generate_testset(
         generator_llm: ChatOllama, 
         generator_embeddings: OllamaEmbeddings, 
-        docs: list[Document], 
+        chunks: list[Document], 
         path: str | Path = "testset.csv"
 ) -> DataFrame:
     if Path(path).exists():
@@ -61,18 +61,19 @@ def get_or_generate_testset(
     testset = generate_testset(
         generator_llm, 
         generator_embeddings, 
-        docs
+        chunks
     )
 
     df = testset.to_pandas()
     df.to_csv(path, index=False)
+    
     return df
 
 def evaluate_answer(
         evaluator_llm: ChatOllama, 
         evaluator_embeddings: HuggingFaceEmbeddings, 
         eval_data: list[SingleTurnSample]
-) -> None:
+) -> DataFrame:
     dataset = EvaluationDataset(samples=list(eval_data))
 
     metrics = [
@@ -97,4 +98,4 @@ def evaluate_answer(
     scores = cast(EvaluationResult, result).to_pandas()
     scores.to_csv("ragas_report.csv", index=False)
     
-    print(scores.mean(numeric_only=True))
+    return scores

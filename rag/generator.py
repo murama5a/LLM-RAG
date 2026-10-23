@@ -4,9 +4,12 @@ from collections.abc import Iterator
 
 from langchain_core.documents import Document
 from langchain_core.messages import AIMessage
+from langfuse.langchain import CallbackHandler
 from langchain_ollama import ChatOllama
 
 from config.settings import settings
+
+langfuse_handler = CallbackHandler()
 
 
 def generate_answer(
@@ -22,7 +25,10 @@ def generate_answer(
         context=context, question=query
     )
 
-    return llm.invoke(messages)
+    return llm.invoke(
+        messages,
+        config={"callbacks": [langfuse_handler]}
+    )
 
 def stream_answer(
     llm: ChatOllama,

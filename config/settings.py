@@ -35,6 +35,11 @@ class Settings(BaseSettings):
     ollama_base_url: str = Field(default="http://localhost:11434")
     active_prompt: str = Field(default="chat.yaml")
 
+    langfuse_public_key: SecretStr
+    langfuse_secret_key: SecretStr
+    langfuse_base_url: str = Field(default="https://cloud.langfuse.com")
+    langfuse_timeout: int
+
     gen: GenSettings = Field(default_factory=GenSettings)
     eval: EvalSettings = Field(default_factory=EvalSettings)
 
