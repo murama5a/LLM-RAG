@@ -1,0 +1,271 @@
+# RAG Knowledge Assistant Service
+RAG Knowledge Assistant Service - сервис для поиска информации по документам с eval и observability. 
+Сервис отвечает на вопросы по загруженным документам, не выдумывая факты: ответ строится только на найденных фрагментах, а качество ответов измеряется через RAGAS.
+
+Сервис содержит в себе:
+- модель `qwen3:8b` для генерации ответов + эмбеддинги `nomic-embed-text` с префиксами `search_document:` / `search_query:`
+- reranker: `cross-encoder ms-marco-MiniLM-L-6-v2`
+- модель `qwen2.5:14b` для оценки ответов + эмбеддинги `BAAI/bge-m3`
+
+RAG построен по следующей схеме:
+```text
+loader → chunker → embeddings → vectorstore → retriever → reranker → generator → evaluator
+```
+
+**Loader**: отвечает за загрузку документов в форматах PDF/TXT/MD, возвращает список загруженных документов. \
+**Chunker**: разбивает загруженные документы на куски при помощи `RecursiveCharacterTextSplitter` с указанными значениями `chunk_size` и `chunk_overlap` \
+**Embeddings**: `nomic-embed-text` для индексации документов (с префиксами `search_document:` / `search_query:`) и `BAAI/bge-m3` для оценки ответов в RAGAS \
+**Vectorstore**: создает/загружает имеющееся векторное хранилище FAISS \
+**Retriever**: реализует top-k поиск кандидатов \
+**Reranker**: пересортировывает кандидатов вторым более точным проходом \
+**Generator**: генерирует финальный ответ на основе контекста
+**Evaluator**: производит оценку ответа при помощи RAGAS на основе подготовленного тестового набора, также позволяет автоматически сгенерировать тестовый набор на основе загруженных документов
+
+## Содержание
+- [Технологии](#технологии)
+- [Требования](#требования)
+- [Установка](#установка)
+- [Конфигурация](#конфигурация)
+- [Запуск](#запуск)
+- [Docker](#docker)
+- [API](#api)
+- [Ключевые решения](#ключевые-решения)
+- [Ограничения](#ограничения)
+
+## Технологии
+- [Python](https://www.python.org/)
+- [Ollama](https://ollama.com/)
+- [LangChain](https://www.langchain.com/)
+- [FAISS](https://pypi.org/project/faiss/)
+- [RAGAS](https://www.ragas.io)
+- [Langfuse](https://langfuse.com/)
+
+## Требования
+
+Для установки и запуска проекта, необходим [Python](https://www.python.org/) v3.12.9+, предустановленные локальные модели [Ollama](https://ollama.com/), а также настроенное виртуальное окружение.
+
+1. Установите Ollama, загрузите модели:
+    ```sh
+    ollama pull qwen3:8b
+    ollama pull qwen2.5:14b
+    ollama pull nomic-embed-text 
+    ollama pull bge-m3
+    ```
+
+2. Создайте виртуальное окружение в папке вашего проекта:
+    - Linux / macOS:
+    ```sh
+    python3 -m venv .venv
+    ```
+    - Windows (PowerShell/CMD)
+    ```sh
+    python -m venv .venv
+    ```
+
+3. Активируйте окружение:
+    - Linux/macOS (Bash/Zsh):
+    ```sh
+    source .venv/bin/activate
+    ```
+    - Windows (PowerShell):
+    ```PowerShell
+    .venv\Scripts\Activate.ps1
+    ```
+    - Windows (CMD):
+    ```cmd
+    .venv\Scripts\activate.bat
+    ```
+
+## Установка
+Для установки зависимостей, выполните команду:
+```sh
+pip install -r requirements.txt
+```
+
+## Конфигурация
+
+Конфигурационные файлы сервиса находятся в директории `config/`:
+- `config/config.yaml` - содержит конфигурационные параметры моделей 
+- `config/.env` - содержит параметры инфраструктуры и секреты
+
+`./config/.env` должен иметь следующую структуру:
+
+```env
+#ollama
+OLLAMA_BASE_URL="http://host.docker.internal:11434"
+
+#huggingface
+HF_TOKEN="your_huggingface_token"
+HF_CACHE_PATH="your_custom_path_to_huggingface_cache"
+
+#langfuse
+LANGFUSE_SECRET_KEY="your_secret_key"
+LANGFUSE_PUBLIC_KEY="your_public_key"
+LANGFUSE_BASE_URL="https://cloud.langfuse.com"
+LANGFUSE_TIMEOUT=2
+
+#prompts
+ACTIVE_PROMPT="chat.yaml"
+```
+Конфигурационный файл **обязательно** должен содержать следующие поля:
+ - `OLLAMA_BASE_URL`: необходимо для запуска сервиса из docker-контейнера (для локальных запусков можно исключить из конфига)
+ - `LANGFUSE_SECRET_KEY`, `LANGFUSE_PUBLIC_KEY`, `LANGFUSE_BASE_URL`, `LANGFUSE_TIMEOUT`: необходимы для работы Langfuse
+ > Для Langfuse SDK v5 используется `LANGFUSE_BASE_URL` (параметр `LANGFUSE_HOST` можно не указывать, начиная с Langfuse SDK v4). Для облачной версии - https://cloud.langfuse.com, для self-hosted — адрес вашего хоста \
+ > `LANGFUSE_TIMEOUT` — таймаут (в секундах) для `auth_check()` в `/health`. Если Langfuse недоступен, healthcheck не будет висеть дольше указанного времени
+ - `ACTIVE_PROMPT`: необходимо для генеративной LLM
+ - `HF_TOKEN`: необходим для доступа к ресурсам платформы Hugging Face
+
+ **Опционально:**
+ - `HF_CACHE_PATH`: если не указать - кэш будет подтягиваться из директории по умолчанию
+ > Путь предпочтительно указывать в формате `bash`, пример:
+ > - Windows (Docker Desktop): `HF_CACHE_PATH="/d/dev/.cache/huggingface"`
+ > - Linux/macOS: `HF_CACHE_PATH="/home/user/.cache/huggingface"`
+
+
+## Запуск
+
+Для локального запуска выполните команду:
+```sh
+fastapi run main.py
+```
+или
+```sh
+uvicorn main:app
+```
+
+## Docker
+Для создания образа Docker и запуска сервиса в контейнере выполните команду:
+```sh
+docker compose --env-file ./config/.env up --build
+```
+
+## API
+* **GET** `/health`
+* **Описание:** возвращает информацию о текущем состоянии сервиса
+
+#### Пример запроса (cURL):
+```bash
+curl http://127.0.0.1:8000/health
+```
+
+#### Пример ответа (`200 OK`):
+```json
+{
+    "status": "healthy",
+    "version": "1.0.0",
+    "environment": "dev",
+    "services": {
+        "vectorstore": {
+            "type": "FAISS",
+            "version": "1.15.1",
+            "status": "healthy",
+            "details": {
+                "pages_loaded": 3,
+                "index_chunks": 5
+            }
+        },
+        "observer": {
+            "type": "Langfuse",
+            "version": "5.0.4",
+            "status": "healthy"
+        }
+    }
+}
+```
+
+* **POST** `/index/rebuild`
+* **Описание:** пересобирает индекс на основе загруженных документов
+
+#### Пример запроса (cURL):
+```bash
+curl -X POST http://127.0.0.1:8000/index/rebuild
+```
+
+#### Пример ответа (`200 OK`):
+```json
+{
+    "status": "rebuilt",
+    "total_chunks": 5
+}
+```
+
+* **POST** `/query`
+* **Описание:** отправляет запрос в RAG, возвращает сгенерированный ответ на основе контекста
+
+#### Пример запроса (cURL):
+```bash
+curl -X POST http://127.0.0.1:8000/query \
+  -H "Content-Type: application/json" \
+  -d '{"question": "ваш вопрос"}'
+```
+
+> **CMD (Windows):** используйте экранирование `\"` или сохраните тело в файл и передайте через `-d @body.json` \
+> **Git Bash (Windows):** если возникают проблемы с кодировкой, используйте файл: `curl -X POST ... -d @body.json`
+
+
+#### Пример ответа (`200 OK`):
+```json
+{
+    "request_id": "01a16a20-25ed-7a41-b955-1d36983e8d3b-0",
+    "answer": "ответ на ваш вопрос",
+    "sources": [
+        {
+            "document": "название документа",
+            "page_number": 1,
+            "chunk_index": 0,
+            "reranker_score": 8.1366,
+            "relative_score": 1.0,
+            "chunk": "фрагмент текста, находящийся в топ-1 чанке..."
+        },
+        {
+            "document": "название документа",
+            "page_number": 1,
+            "chunk_index": 1,
+            "reranker_score": 8.1281,
+            "relative_score": 0.999,
+            "chunk": "фрагмент текста, находящийся в топ-2 чанке..."
+        }
+    ]
+}
+```
+
+* **POST** `/eval/run`
+* **Описание:** оценивает ранее сгенерированный ответ по `request_id` при помощи RAGAS, возвращает метрики качества
+
+#### Пример запроса (cURL):
+```bash
+curl -X POST http://127.0.0.1:8000/eval/run \
+  -H "Content-Type: application/json" \
+  -d '{"request_id": "01a16a0f-edfd-7483-b959-1c2cb89df448-0"}'
+```
+
+> **CMD (Windows):** используйте экранирование `\"` или сохраните тело в файл и передайте через `-d @body.json` \
+> **Git Bash (Windows):** если возникают проблемы с кодировкой, используйте файл: `curl -X POST ... -d @body.json`
+
+
+#### Пример ответа (`200 OK`):
+```json
+{
+    "request_id": "01a16a20-25ed-7a41-b955-1d36983e8d3b-0",
+    "judge_model": "qwen2.5:14b",
+    "evaluated_at": "2026-10-23T18:59:53.708726Z",
+    "metrics": {
+        "faithfulness": 1.0,
+        "answer_relevancy": 0.6388781242597512,
+        "llm_context_precision_with_reference": 0.699999999965,
+        "context_recall": 1.0
+    }
+}
+```
+
+## Ключевые решения
+- `chunk_size` зависит от размера документа: для маленьких — 300-500, для больших — 1000-1500. Слишком маленькие чанки теряют контекст, слишком большие — размывают эмбеддинги
+- двухступенчатый retrieval: bi-encoder (FAISS) для быстрого поиска top-50, cross-encoder для реранка top-5, т.к. для RAG recall важнее precision, потому что модель может отфильтровать мусор, но не может восстановить пропущенную информацию
+- для проверки retrieval нужен документ на 50+ страниц: документы небольшого размера (например, резюме) дают ~5 чанков при `chunk_size=1000`. `top_k_retrieve=50` возвращает все, реранкер выбирает из 5 — то есть не фильтрует
+- значения параметров `temperature=0.1`, `top_p=0.8`, `top_k=20` для RAG-генерации помогают снизить галлюцинации и сделать ответы более детерминированными
+- первая версия eval использовала qwen3:8b как судью и генератор одновременно — модель не ловила собственные галлюцинации (self-preference bias), замена судьи на qwen2.5:14b с `temperature=0` дала осмысленные метрики
+- Langfuse используется для трассировки retrieval и generation, а также для привязки RAGAS-метрик к конкретным запросам при помощи trace_id
+- CallbackHandler создаётся лениво (через lru_cache), потому что в SDK v5 используется глобальный клиент. Если создать его до инициализации Langfuse, handler падает с ошибкой «public_key not set»
+
+## Ограничения
+- недетерминированность qwen3:8b: при `temperature=0.1` метрики между прогонами на одном testset гуляют на ±0.1, в связи с чем RAGAS на Ollama нестабилен 
