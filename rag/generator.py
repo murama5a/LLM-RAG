@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 from collections.abc import Iterator
+from functools import lru_cache
 
 from langchain_core.documents import Document
 from langchain_core.messages import AIMessage
@@ -9,7 +10,9 @@ from langchain_ollama import ChatOllama
 
 from config.settings import settings
 
-langfuse_handler = CallbackHandler()
+@lru_cache(maxsize=1)
+def _get_handler() -> CallbackHandler:
+    return CallbackHandler()
 
 
 def generate_answer(
@@ -27,7 +30,9 @@ def generate_answer(
 
     return llm.invoke(
         messages,
-        config={"callbacks": [langfuse_handler]}
+        config={
+            "callbacks": [_get_handler()]
+        }
     )
 
 def stream_answer(

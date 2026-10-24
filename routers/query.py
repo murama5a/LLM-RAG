@@ -14,7 +14,7 @@ from deps import (
     get_reranker, 
     get_reference_map
 )
-from rag import generate_answer, retrieve_contexts 
+from rag import rag_pipeline
 from schemas.query import QueryRequest, QueryResponse, Source
 
 router = APIRouter(
@@ -32,18 +32,14 @@ def query(
     reference_map: DataFrame = Depends(get_reference_map),
 ):
     observer = get_client()
-    root_span = observer.start_observation(name="query", as_type="span")
 
-    root_span.update(input={"question": body.question})
-
-    sorted_results, _ = retrieve_contexts(
+    sorted_results, response = rag_pipeline(
         index, 
-        reranker, 
-        body.question,
-        root_span 
+        reranker,
+        gen_llm, 
+        body.question
     )
 
-    response = generate_answer(gen_llm, body.question, sorted_results)
     request_id = str(response.id)[8:]
 
     eval_buffer[request_id] = {
@@ -65,14 +61,6 @@ def query(
         )
         for doc in sorted_results
     ]
-
-    root_span.update(
-        output={
-            "answer": response.content, 
-            "sources_count": len(sources)
-        }
-    )
-    root_span.end()
 
     return QueryResponse(
         request_id=request_id,

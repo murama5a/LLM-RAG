@@ -4,7 +4,8 @@ from rag.evaluator import evaluate_answer, get_or_generate_testset
 from rag.generator import generate_answer 
 from rag.loader import load_documents
 from rag.reranker import get_reranker, rerank_documents
-from rag.retriever import retrieve_contexts, retrieve_top_k_results
+from rag.retriever import retrieve_top_k_results
+from rag.pipeline import rag_pipeline
 from rag.vectorstore import prepare_index
 
 __all__ = [
@@ -17,8 +18,8 @@ __all__ = [
     "load_documents",
     "NomicOllamaEmbeddings", 
     "prepare_index",
+    "rag_pipeline",
     "rerank_documents",
-    "retrieve_contexts",
     "retrieve_top_k_results",
     "split_documents"
 ]

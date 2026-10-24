@@ -1,7 +1,6 @@
 from __future__ import annotations
 
 from langchain_core.documents import Document
-from pydantic import SecretStr
 from sentence_transformers import CrossEncoder
 
 from config.settings import settings

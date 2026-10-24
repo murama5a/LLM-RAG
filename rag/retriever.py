@@ -4,63 +4,36 @@ from pathlib import Path
 
 from langchain_community.vectorstores import FAISS
 from langchain_core.documents import Document
-from langfuse import get_client, LangfuseSpan
-from sentence_transformers import CrossEncoder
-
-from rag import rerank_documents
+from langfuse import observe, get_client
 
 
+@observe(
+    as_type="retriever",
+    capture_input=False, 
+    capture_output=False
+)
 def retrieve_top_k_results(
         index: FAISS, 
         query: str,
         k: int = 50
 ) -> list[Document]:
+    observer = get_client()
+    observer.update_current_span(input=query)
+    
     retriever = index.as_retriever(search_kwargs={"k": k})
-    return retriever.invoke(query)
 
-def retrieve_contexts(
-        index: FAISS, 
-        reranker: CrossEncoder,
-        question: str,
-        parent_span: LangfuseSpan | None,
-        top_k_retrieve: int = 50, 
-        top_k_final: int = 5
-)-> tuple[list[Document], list[str]]:
-    if parent_span:
-        child_span = parent_span.start_observation(
-            name="retrieve_contexts", as_type="retriever"
-        )
-    else:
-        child_span = get_client().start_observation(
-            name="retrieve_contexts", as_type="retriever"
-        )
-            
-    top_k_results = retrieve_top_k_results(
-        index, 
-        question, 
-        top_k_retrieve
-    )
+    top_k_results = retriever.invoke(query)
 
-    sorted_results = rerank_documents(
-        reranker,
-        question, 
-        top_k_results, 
-        top_k_final
-    )
-
-    contexts = [doc.page_content for doc in sorted_results]
-
-    child_span.update(output={
-        "num_docs": len(sorted_results),
-        "sources": [{
-            "document" : Path(doc.metadata.get("source", "unknown")).name,
+    output_data = [
+        {
+            "document": Path(doc.metadata.get("source", "unknown")).name,
+            "page_number": int(doc.metadata.get("page_label", 0)),
             "chunk_index": doc.metadata.get("chunk_index"),
-            "reranker_score": doc.metadata.get("reranker_score"),
-            "relative_score": doc.metadata.get("relative_score"),
-            "chunk": f"{doc.page_content[:200]}...", 
+            "chunk": f"{doc.page_content[:200]}..."     
         }
-        for doc in sorted_results
-    ]})
-    child_span.end()
-        
-    return sorted_results, contexts
+        for doc in top_k_results
+    ]
+
+    observer.update_current_span(output=output_data)
+
+    return top_k_results
