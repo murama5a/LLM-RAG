@@ -54,10 +54,10 @@ def get_or_generate_testset(
         path: str | Path = "testset.csv"
 ) -> DataFrame:
     if Path(path).exists():
-        logger.info("Загружаю тестовый набор из %s", path)
+        logger.info("Loading testset from '%s'", path)
         return pandas.read_csv(path, on_bad_lines='skip')
 
-    logger.info("Генерирую тестовый набор...")
+    logger.info("Generating testset...")
 
     testset = generate_testset(
         generator_llm, 

@@ -12,7 +12,6 @@ router = APIRouter(
 @router.post("/rebuild", response_model=IndexRebuildResponse)
 def rebuild_index(request: Request):
     chunks, index = prepare_index(
-        request.app.state.documents, 
         request.app.state.gen_embeddings, 
         True
     )

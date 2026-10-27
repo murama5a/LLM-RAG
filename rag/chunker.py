@@ -30,7 +30,7 @@ def split_documents(
         counters[source] += 1
 
     logger.info(
-        "Документы успешно разделены на чанки, всего чанков: %d", 
+        "Sources split operation complete, total chunks: %d", 
         len(chunks)
     )
 

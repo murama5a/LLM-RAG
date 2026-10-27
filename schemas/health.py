@@ -6,14 +6,16 @@ from pydantic import BaseModel
 
 class ServiceStatus(str, Enum):
     OK = "healthy"
+    DEGRADED = "degraded"
     FAIL = "unhealthy"
+    DEFAULT = "unknown"
 
 class ServiceCheck(BaseModel):
     type: str
     version: str
     status: ServiceStatus
     details: Optional[dict[str, Any]] = None
-    error: Optional[str] = None
+    description: Optional[str] = None
 
 
 class HealthResponse(BaseModel):

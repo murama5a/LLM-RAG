@@ -3,7 +3,9 @@ from importlib.metadata import version
 import langfuse
 from fastapi import APIRouter, Request
 
-from schemas.health import HealthResponse, ServiceCheck, ServiceStatus 
+from config.settings import settings 
+from rag import get_sources
+from schemas.health import HealthResponse, ServiceCheck, ServiceStatus
 
 router = APIRouter(
     tags=["health"]
@@ -11,29 +13,41 @@ router = APIRouter(
 
 
 def check_vectorstore(request: Request) -> ServiceCheck:
+
     index = getattr(request.app.state, "index", None)
-    documents = getattr(request.app.state, "documents", [])
+    sources_provided = len(get_sources(settings.docs_dir))
 
     try:
         faiss_version = version("faiss-cpu")
     except Exception:
         faiss_version = "unknown"
-    
-    index_chunks = index.index.ntotal if index is not None else 0
 
-    return ServiceCheck(
-        type=type(index).__name__,
+    check_result = ServiceCheck(
+        type="FAISS",
         version=faiss_version,
-        status=(
-            ServiceStatus.OK 
-            if index is not None 
-            else ServiceStatus.FAIL
-        ),
-        details={
-            "pages_loaded": len(documents),
-            "index_chunks": index_chunks
-        }
+        status=ServiceStatus.DEFAULT
     )
+
+    if(index is None):
+        check_result.status = ServiceStatus.FAIL
+        check_result.description = (
+            "Error: index not loaded, sources required to rebuild the index" 
+            if(sources_provided == 0)
+            else "Error: index not loaded, rebuild required"
+        )   
+    elif(sources_provided == 0):
+        check_result.status = ServiceStatus.DEGRADED
+        check_result.description = "Warning: index loaded, " \
+            "but sources not found, index rebuild is not available"
+    else:
+        check_result.status = ServiceStatus.OK
+    
+    check_result.details = {
+        "sources_provided": sources_provided,
+        "index_chunks": index.index.ntotal if index is not None else 0
+    }
+    
+    return check_result
 
 def check_observer() -> ServiceCheck:
     observer = langfuse.get_client()

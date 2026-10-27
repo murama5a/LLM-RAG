@@ -19,11 +19,16 @@ def retrieve_top_k_results(
 ) -> list[Document]:
     observer = get_client()
     observer.update_current_span(input=query)
-    
+
+    if(index is None):
+        raise RuntimeError(
+            "An error occurred while initializing retriever: " \
+            "index not found"
+        )
+
     retriever = index.as_retriever(search_kwargs={"k": k})
-
     top_k_results = retriever.invoke(query)
-
+    
     output_data = [
         {
             "document": Path(doc.metadata.get("source", "unknown")).name,

@@ -1,33 +1,26 @@
 from __future__ import annotations
 
-from pathlib import Path
-
 from langchain_community.vectorstores import FAISS
 from langchain_core.documents import Document
 
-from rag import NomicOllamaEmbeddings, split_documents
+from config.settings import settings
+from rag import NomicOllamaEmbeddings
 
-DB_FAISS_PATH = Path(__file__).resolve().parent.parent / "faiss_local"
-INDEX_FILE = DB_FAISS_PATH / "index.faiss"
-PKL_FILE = DB_FAISS_PATH / "index.pkl"
+INDEX_FILE = settings.vectorstore_dir / "index.faiss"
+PKL_FILE = settings.vectorstore_dir / "index.pkl"
 
 
 def index_exists() -> bool:
     return INDEX_FILE.exists() and PKL_FILE.exists()
 
-def prepare_index(
-    documents: list[Document],
-    embeddings: NomicOllamaEmbeddings,
-    force_rebuild: bool = False
-) -> tuple[list[Document], FAISS]:
-    if not force_rebuild and index_exists():
-        index = FAISS.load_local(str(DB_FAISS_PATH), embeddings, allow_dangerous_deserialization=True)
-    else:
-        chunks = split_documents(documents)
-        index = FAISS.from_documents(chunks, embeddings)
-        index.save_local(str(DB_FAISS_PATH))
+def build_index(
+    chunks: list[Document],
+    embeddings: NomicOllamaEmbeddings
+) -> FAISS:
+    index = FAISS.from_documents(chunks, embeddings)
+    index.save_local(str(settings.vectorstore_dir))
+    return index
 
+def get_index_chunks(index: FAISS) -> list[Document]:
     ids = list(index.index_to_docstore_id.values());
-    chunks = list(index.get_by_ids(ids))
-
-    return chunks, index
+    return list(index.get_by_ids(ids))

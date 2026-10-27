@@ -7,10 +7,49 @@ from langchain_ollama import ChatOllama
 from langfuse import get_client, observe
 from sentence_transformers import CrossEncoder
 
-from rag import generate_answer, rerank_documents, retrieve_top_k_results
+from config.settings import settings
+from rag import (
+    build_index,
+    get_index_chunks,
+    get_sources,
+    generate_answer,
+    index_exists,
+    load_documents,
+    NomicOllamaEmbeddings, 
+    rerank_documents, 
+    retrieve_top_k_results,
+    split_documents
+)
+
+
+def prepare_index(
+    embeddings: NomicOllamaEmbeddings,
+    force_rebuild: bool = False
+) -> tuple[list[Document], FAISS]:
+    if not force_rebuild and index_exists():
+        index = FAISS.load_local(
+            str(settings.vectorstore_dir), 
+            embeddings, 
+            allow_dangerous_deserialization=True
+        )
+    else:
+        sources = get_sources(settings.docs_dir)
+        if(len(sources) == 0):
+            raise ValueError(
+                "An error occured while trying to build index: "
+                "no supported sources found")
+
+        documents = load_documents(sources);
+        chunks = split_documents(documents)
+
+        index = build_index(chunks, embeddings)
+
+    chunks = get_index_chunks(index)
+
+    return chunks, index
 
 @observe(capture_input=False, capture_output=False)
-def rag_pipeline(
+def generation_workflow(
         index: FAISS,
         reranker: CrossEncoder,
         gen_llm: ChatOllama, 

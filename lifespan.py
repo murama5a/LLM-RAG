@@ -1,23 +1,19 @@
 import logging
 from collections.abc import AsyncGenerator
 from contextlib import asynccontextmanager
-from pathlib import Path
 
 from fastapi import FastAPI
 from langfuse import Langfuse
 
+from config.settings import settings
 from llm.client import create_eval_llm, create_gen_llm
 from rag import (
     get_eval_embeddings,
     get_gen_embeddings, 
     get_or_generate_testset,
     get_reranker, 
-    load_documents, 
     prepare_index
 )
-from config.settings import settings
-
-DOCS_DIR = Path(__file__).resolve().parent / "documents"
 
 Langfuse(
     public_key=settings.langfuse_public_key.get_secret_value(),
@@ -33,6 +29,7 @@ logging.basicConfig(
 
 logger = logging.getLogger(__name__)
 
+
 @asynccontextmanager
 async def lifespan(app: FastAPI) -> AsyncGenerator[None, None]:
     app.state.gen_llm = create_gen_llm()
@@ -43,15 +40,14 @@ async def lifespan(app: FastAPI) -> AsyncGenerator[None, None]:
 
     app.state.eval_buffer = {}
 
-    app.state.documents = load_documents(DOCS_DIR)
+    app.state.index = None
+    app.state.chunks = []
 
-    chunks, index = prepare_index(
-        app.state.documents, 
-        app.state.gen_embeddings
-    )
-    app.state.chunks = chunks
-    app.state.index = index
-
+    try:
+        app.state.chunks, app.state.index = prepare_index(app.state.gen_embeddings)
+    except ValueError as e:
+        logger.warning("Failed to prepare index: %s", e)
+        
     testset = get_or_generate_testset(
         app.state.gen_llm, 
         app.state.gen_embeddings, 
@@ -63,6 +59,5 @@ async def lifespan(app: FastAPI) -> AsyncGenerator[None, None]:
     )
 
     app.state.reranker = get_reranker()
-    logger.info("Ресурсы успешно инициализированы")
 
     yield

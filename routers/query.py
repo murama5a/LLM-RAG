@@ -14,7 +14,7 @@ from deps import (
     get_reranker, 
     get_reference_map
 )
-from rag import rag_pipeline
+from rag import generation_workflow
 from schemas.query import QueryRequest, QueryResponse, Source
 
 router = APIRouter(
@@ -33,7 +33,7 @@ def query(
 ):
     observer = get_client()
 
-    sorted_results, response = rag_pipeline(
+    sorted_results, response = generation_workflow(
         index, 
         reranker,
         gen_llm, 

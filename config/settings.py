@@ -34,6 +34,9 @@ class Settings(BaseSettings):
     hf_token: SecretStr
     ollama_base_url: str = Field(default="http://localhost:11434")
     active_prompt: str = Field(default="chat.yaml")
+    
+    docs_dir: Path = Field(default=BASE_DIR / "documents")
+    vectorstore_dir: Path = Field(default=BASE_DIR / "faiss_local")
 
     langfuse_public_key: SecretStr
     langfuse_secret_key: SecretStr
@@ -80,8 +83,8 @@ class Settings(BaseSettings):
             
         if not prompt_path.exists():
             raise FileNotFoundError(
-                f"Промпт {self.active_prompt} не найден "
-                f"по пути {prompt_path}"
+                f"Prompt '{self.active_prompt}' not found "
+                f"in directory '{prompt_path}'"
             )
     
         with open(prompt_path, "r", encoding="utf-8") as f:
