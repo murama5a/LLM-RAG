@@ -2,11 +2,13 @@ venv/
 .venv/
 __pycache__/
 .mypy_cache/
-documents/
+.pytest_cache/
+data/
 faiss_local/
 .vscode
 *.csv
 *.pyc
+*.log
 .env
 requirements.in
 requirements-dev.in

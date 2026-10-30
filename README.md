@@ -18,7 +18,7 @@ loader → chunker → embeddings → vectorstore → retriever → reranker →
 **Vectorstore**: создает/загружает имеющееся векторное хранилище FAISS \
 **Retriever**: реализует top-k поиск кандидатов \
 **Reranker**: пересортировывает кандидатов вторым более точным проходом \
-**Generator**: генерирует финальный ответ на основе контекста
+**Generator**: генерирует финальный ответ на основе контекста \
 **Evaluator**: производит оценку ответа при помощи RAGAS на основе подготовленного тестового набора, также позволяет автоматически сгенерировать тестовый набор на основе загруженных документов
 
 ## Содержание
@@ -126,17 +126,17 @@ ACTIVE_PROMPT="chat.yaml"
 
 Для локального запуска выполните команду:
 ```sh
-fastapi run main.py
+fastapi run src/main.py
 ```
 или
 ```sh
-uvicorn main:app
+uvicorn --app-dir src/ main:app
 ```
 
 ## Docker
 Для создания образа Docker и запуска сервиса в контейнере выполните команду:
 ```sh
-docker compose --env-file ./config/.env up --build
+docker compose --env-file src/config/.env up --build
 ```
 
 ## API
@@ -145,7 +145,7 @@ docker compose --env-file ./config/.env up --build
 
 #### Пример запроса (cURL):
 ```bash
-curl http://127.0.0.1:8000/health
+curl http://127.0.0.1:8000/api/v1/health
 ```
 
 #### Пример ответа (`200 OK`):
@@ -178,7 +178,7 @@ curl http://127.0.0.1:8000/health
 
 #### Пример запроса (cURL):
 ```bash
-curl -X POST http://127.0.0.1:8000/index/rebuild
+curl -X POST http://127.0.0.1:8000/api/v1/index/rebuild
 ```
 
 #### Пример ответа (`200 OK`):
@@ -189,12 +189,20 @@ curl -X POST http://127.0.0.1:8000/index/rebuild
 }
 ```
 
+#### Пример ответа (`400 Bad Request`):
+```json
+{
+    "detail": "An error occured while trying to build index: no supported sources found",
+    "code": "NO_SOURCES_FOUND"
+}
+```
+
 * **POST** `/query`
 * **Описание:** отправляет запрос в RAG, возвращает сгенерированный ответ на основе контекста
 
 #### Пример запроса (cURL):
 ```bash
-curl -X POST http://127.0.0.1:8000/query \
+curl -X POST http://127.0.0.1:8000/api/v1/query \
   -H "Content-Type: application/json" \
   -d '{"question": "ваш вопрос"}'
 ```
@@ -229,12 +237,20 @@ curl -X POST http://127.0.0.1:8000/query \
 }
 ```
 
+#### Пример ответа (`503 Service Unavailable`):
+```json
+{
+    "detail": "Generation LLM provider is unavailable, try again later",
+    "code": "OLLAMA_UNAVAILABLE"
+}
+```
+
 * **POST** `/eval/run`
 * **Описание:** оценивает ранее сгенерированный ответ по `request_id` при помощи RAGAS, возвращает метрики качества
 
 #### Пример запроса (cURL):
 ```bash
-curl -X POST http://127.0.0.1:8000/eval/run \
+curl -X POST http://127.0.0.1:8000/api/v1/eval/run \
   -H "Content-Type: application/json" \
   -d '{"request_id": "01a16a0f-edfd-7483-b959-1c2cb89df448-0"}'
 ```
@@ -257,6 +273,15 @@ curl -X POST http://127.0.0.1:8000/eval/run \
     }
 }
 ```
+
+#### Пример ответа (`404 NOT FOUND`):
+```json
+{
+    "detail": "Request with the provided ID not found",
+    "code": "REQUEST_ID_NOT_FOUND"
+}
+```
+
 
 ## Ключевые решения
 - `chunk_size` зависит от размера документа: для маленьких — 300-500, для больших — 1000-1500. Слишком маленькие чанки теряют контекст, слишком большие — размывают эмбеддинги
