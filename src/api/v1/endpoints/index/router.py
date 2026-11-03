@@ -1,9 +1,9 @@
 from fastapi import APIRouter, Request
 
-from api.v1.endpoints.schemas import ErrorResponse
-from core.exceptions import ServiceError
-from rag.evaluation import get_or_generate_reference_map
-from .schemas import IndexRebuildResponse
+from src.api.v1.endpoints.index.schemas import IndexRebuildResponse
+from src.api.v1.endpoints.schemas import ErrorResponse
+from src.core.exceptions import ServiceError
+from src.rag.evaluation import get_or_generate_reference_map
 
 router = APIRouter(prefix="/index", tags=["index"])
 

@@ -3,8 +3,8 @@ from langchain_huggingface import HuggingFaceEmbeddings
 from langchain_ollama import ChatOllama
 from sentence_transformers import CrossEncoder
 
-from rag.embeddings import NomicOllamaEmbeddings
-from services.rag_service import RagService
+from src.rag.embeddings import NomicOllamaEmbeddings
+from src.services.rag_service import RagService
 
 
 def get_eval_buffer(request: Request) -> dict[str, dict]:

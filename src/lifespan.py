@@ -5,13 +5,13 @@ from contextlib import asynccontextmanager
 from fastapi import FastAPI
 from langfuse import Langfuse
 
-from core.exceptions import ServiceError
-from core.settings import settings
-from llm.client import create_eval_llm, create_gen_llm
-from rag.embeddings import get_eval_embeddings, get_gen_embeddings
-from rag.evaluation import get_or_generate_reference_map
-from rag.reranking import get_reranker
-from services.rag_service import RagService
+from src.core.exceptions import ServiceError
+from src.core.settings import settings
+from src.llm.client import create_eval_llm, create_gen_llm
+from src.rag.embeddings import get_eval_embeddings, get_gen_embeddings
+from src.rag.evaluation import get_or_generate_reference_map
+from src.rag.reranking import get_reranker
+from src.services.rag_service import RagService
 
 logging.basicConfig(
     level=logging.INFO,

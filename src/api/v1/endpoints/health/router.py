@@ -1,7 +1,13 @@
 from fastapi import APIRouter, Request
 
-from .schemas import HealthResponse, ServiceStatus
-from .checks import check_observer, check_vectorstore
+from src.api.v1.endpoints.health.checks import (
+    check_observer, 
+    check_vectorstore,
+)
+from src.api.v1.endpoints.health.schemas import (
+    HealthResponse, 
+    ServiceStatus,
+)
 
 router = APIRouter(tags=["health"])
 

@@ -1,9 +1,9 @@
 from fastapi import APIRouter
 
-from .eval import eval_router
-from .health import health_router
-from .index import index_router
-from .query import query_router
+from src.api.v1.endpoints.eval import eval_router
+from src.api.v1.endpoints.health import health_router
+from src.api.v1.endpoints.index import index_router
+from src.api.v1.endpoints.query import query_router
 
 api_router = APIRouter(prefix="/api/v1")
 

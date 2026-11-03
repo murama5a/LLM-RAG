@@ -1,8 +1,8 @@
 from langchain_community.vectorstores import FAISS
 from langchain_core.documents import Document
 
-from core.settings import settings
-from rag.embeddings import NomicOllamaEmbeddings
+from src.core.settings import settings
+from src.rag.embeddings import NomicOllamaEmbeddings
 
 INDEX_FILE = settings.vectorstore_dir / "index.faiss"
 PKL_FILE = settings.vectorstore_dir / "index.pkl"

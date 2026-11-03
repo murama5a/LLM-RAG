@@ -3,9 +3,9 @@ from importlib.metadata import version
 import langfuse
 from fastapi import Request
 
-from core.settings import settings 
-from rag.ingestion import get_sources
-from .schemas import ServiceCheck, ServiceStatus
+from src.api.v1.endpoints.health.schemas import ServiceCheck, ServiceStatus
+from src.core.settings import settings 
+from src.rag.ingestion import get_sources
 
 
 def check_vectorstore(request: Request) -> ServiceCheck:

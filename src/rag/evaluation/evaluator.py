@@ -28,7 +28,7 @@ from ragas.testset import TestsetGenerator, Testset
 logger = logging.getLogger(__name__)
 
 def load_existing_testset(
-    path: str | Path = "testset.csv"
+    path: str | Path = "testset.csv",
 ) -> Optional[DataFrame]:
     testset = None
     
@@ -133,7 +133,7 @@ def evaluate_answer(
         metrics=metrics,
         run_config=RunConfig(
             timeout=600,
-            max_workers=2
+            max_workers=2,
         ),
     )
 

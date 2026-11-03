@@ -1,7 +1,7 @@
 from langchain_core.documents import Document
 from sentence_transformers import CrossEncoder
 
-from core.settings import settings
+from src.core.settings import settings
 
 
 def get_reranker() -> CrossEncoder:

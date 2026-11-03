@@ -6,16 +6,24 @@ from langchain_ollama import ChatOllama
 from langfuse import get_client
 from ragas import SingleTurnSample
 
-from api.v1.endpoints.schemas import ErrorResponse
-from core.dependencies import (
+from src.api.v1.endpoints.schemas import ErrorResponse
+from src.api.v1.endpoints.eval.schemas import (
+    EvalMetrics, 
+    EvalRequest, 
+    EvalResponse,
+)
+from src.core.dependencies import (
     get_eval_buffer, 
     get_eval_embeddings, 
     get_eval_llm,
 )
-from core.exceptions import NotFoundError, ServiceError
-from core.settings import settings
-from rag.evaluation import evaluate_answer
-from .schemas import EvalMetrics, EvalRequest, EvalResponse
+from src.core.exceptions import (
+    BadRequestError, 
+    NotFoundError, 
+    ServiceError,
+)
+from src.core.settings import settings
+from src.rag.evaluation import evaluate_answer
 
 router = APIRouter(prefix="/eval", tags=["eval"])
 
@@ -51,6 +59,13 @@ def run_eval(
         )
     else:
         eval_data: list[SingleTurnSample] = []
+
+        if not evaluated_data["reference"]:
+            raise BadRequestError(
+                detail="No reference exists in the current testset, " \
+                "reference is required for evaluation",
+                code="REFERENCE_REQUIRED",
+            )
 
         eval_data.append(SingleTurnSample(
             user_input=evaluated_data["question"],

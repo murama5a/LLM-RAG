@@ -2,17 +2,20 @@ from pathlib import Path
 
 from fastapi import APIRouter, Depends
 from langfuse import get_client, observe
-from pandas import DataFrame
 
-from api.v1.endpoints.schemas import ErrorResponse
-from core.dependencies import (
+from src.api.v1.endpoints.query.schemas import (
+    QueryRequest, 
+    QueryResponse, 
+    Source,
+)
+from src.api.v1.endpoints.schemas import ErrorResponse
+from src.core.dependencies import (
     get_eval_buffer, 
     get_rag_service,
-    get_reference_map
+    get_reference_map,
 )
-from core.exceptions import ServiceError
-from .schemas import QueryRequest, QueryResponse, Source
-from services.rag_service import RagService
+from src.core.exceptions import ServiceError
+from src.services.rag_service import RagService
 
 router = APIRouter(tags=["query"])
 
@@ -29,7 +32,7 @@ def query(
     body: QueryRequest,
     rag_service: RagService = Depends(get_rag_service),
     eval_buffer: dict[str, dict] = Depends(get_eval_buffer),
-    reference_map: DataFrame = Depends(get_reference_map),
+    reference_map: dict[str, str] = Depends(get_reference_map),
 ):    
     observer = get_client()
     observer.update_current_span(input=body.question)

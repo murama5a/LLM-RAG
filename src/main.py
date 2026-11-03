@@ -3,10 +3,10 @@ import logging
 from fastapi import FastAPI, Request
 from fastapi.responses import JSONResponse
 
-from api.v1.endpoints import api_router
-from api.v1.endpoints.schemas import ErrorResponse
-from core.exceptions import ServiceError
-from lifespan import lifespan
+from src.api.v1.endpoints import api_router
+from src.api.v1.endpoints.schemas import ErrorResponse
+from src.core.exceptions import ServiceError
+from src.lifespan import lifespan
 
 app = FastAPI(lifespan=lifespan)
 

@@ -1,6 +1,6 @@
 from langchain_ollama import ChatOllama
 
-from core.settings import settings
+from src.core.settings import settings
 
 
 def create_gen_llm() -> ChatOllama:

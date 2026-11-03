@@ -6,7 +6,7 @@ from langchain_core.messages import AIMessage, BaseMessage
 from langchain_ollama import ChatOllama
 from langfuse.langchain import CallbackHandler
 
-from core.settings import settings
+from src.core.settings import settings
 
 
 @lru_cache(maxsize=1)
@@ -29,7 +29,7 @@ def set_active_prompt(
 def generate_answer(
     llm: ChatOllama, 
     query: str, 
-    reranked_docs: list[Document]
+    reranked_docs: list[Document],
 ) -> AIMessage:
     messages = set_active_prompt(query, reranked_docs)
 
@@ -37,7 +37,7 @@ def generate_answer(
         messages,
         config={
             "callbacks": [_get_handler()]
-        }
+        },
     )
 
 def stream_answer(

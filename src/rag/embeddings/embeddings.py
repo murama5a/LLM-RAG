@@ -1,7 +1,7 @@
 from langchain_huggingface import HuggingFaceEmbeddings
 from langchain_ollama import OllamaEmbeddings
 
-from core.settings import settings
+from src.core.settings import settings
 
 
 class NomicOllamaEmbeddings(OllamaEmbeddings):
