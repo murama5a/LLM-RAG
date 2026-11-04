@@ -51,7 +51,15 @@ def run_eval(
 ) -> EvalResponse:
     observer = get_client()
 
-    evaluated_data = eval_buffer.get(body.request_id)
+    if eval_llm is None:
+        raise ServiceError(
+            503, 
+            "Evaluation LLM is unavailable", 
+            "EVAL_LLM_UNAVAILABLE",
+        )
+
+    evaluated_data = eval_buffer.get(body.request_id) if eval_buffer else None
+    
     if not evaluated_data:
         raise NotFoundError(
             detail="Request with the provided ID not found",

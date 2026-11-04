@@ -1,7 +1,13 @@
+import logging
+from typing import Optional
+
 from langchain_huggingface import HuggingFaceEmbeddings
 from langchain_ollama import OllamaEmbeddings
 
+from src.llm.client import is_model_available
 from src.core.settings import settings
+
+logger = logging.getLogger(__name__)
 
 
 class NomicOllamaEmbeddings(OllamaEmbeddings):
@@ -16,17 +22,29 @@ class NomicOllamaEmbeddings(OllamaEmbeddings):
         prefixed_text = f"search_query: {text}"
         return super().embed_query(prefixed_text)
 
-def get_gen_embeddings() -> NomicOllamaEmbeddings:
-    return NomicOllamaEmbeddings(
-        model=settings.gen.embedding_model,
-        base_url=settings.ollama_base_url,
-    )
+def get_gen_embeddings() -> Optional[NomicOllamaEmbeddings]:
+    model = settings.gen.embedding_model
+    
+    if is_model_available(model):
+        return NomicOllamaEmbeddings(
+            model=model,
+            base_url=settings.ollama_base_url,
+        )
+    else:
+        return None
 
-def get_eval_embeddings() -> HuggingFaceEmbeddings:
-    return HuggingFaceEmbeddings(
-        model_name=settings.eval.embedding_model,
-        model_kwargs={
-            "token": settings.hf_token.get_secret_value()
-        }, 
-        encode_kwargs={"normalize_embeddings": True},
-    )
+def get_eval_embeddings() -> Optional[HuggingFaceEmbeddings]:
+    try:
+        return HuggingFaceEmbeddings(
+            model_name=settings.eval.embedding_model,
+            model_kwargs={
+                "token": settings.hf_token.get_secret_value()
+            }, 
+            encode_kwargs={"normalize_embeddings": True},
+        )
+    except Exception as e:
+        logger.error(
+            "Failed to initialize evaluation embedding model: %s",
+            e,
+        )
+        return None

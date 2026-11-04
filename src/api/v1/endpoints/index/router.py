@@ -17,6 +17,13 @@ router = APIRouter(prefix="/index", tags=["index"])
     }
 )
 def rebuild_index(request: Request):
+    if request.app.state.rag_service is None:
+        raise ServiceError(
+            503, 
+            "Service is not ready: LLM/embeddings unavailable", 
+            "SERVICE_NOT_READY",
+        )  
+
     try:
         chunks = (
             request.app.state.rag_service.prepare_index_and_get_chunks(

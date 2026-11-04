@@ -148,19 +148,24 @@ docker compose --env-file src/config/.env up --build
 curl http://127.0.0.1:8000/api/v1/health
 ```
 
-#### Пример ответа (`200 OK`):
+#### Пример ответа, status = 'healthy' (`200 OK`):
 ```json
 {
     "status": "healthy",
     "version": "1.0.0",
     "environment": "dev",
     "services": {
+        "rag": {
+            "type": "RagService",
+            "version": "1.0.0",
+            "status": "healthy"
+        },
         "vectorstore": {
             "type": "FAISS",
             "version": "1.15.1",
             "status": "healthy",
             "details": {
-                "pages_loaded": 3,
+                "sources_provided": 1,
                 "index_chunks": 5
             }
         },
@@ -168,6 +173,253 @@ curl http://127.0.0.1:8000/api/v1/health
             "type": "Langfuse",
             "version": "5.0.4",
             "status": "healthy"
+        },
+        "generation_llm": {
+            "type": "qwen3",
+            "version": "qwen3:8b",
+            "status": "healthy",
+            "details": {
+                "parent_model": "",
+                "format": "gguf",
+                "family": "qwen3",
+                "families": [
+                    "qwen3"
+                ],
+                "parameter_size": "8.2B",
+                "quantization_level": "Q4_K_M"
+            }
+        },
+        "evaluation_llm": {
+            "type": "qwen2",
+            "version": "qwen2.5:14b",
+            "status": "healthy",
+            "details": {
+                "parent_model": "",
+                "format": "gguf",
+                "family": "qwen2",
+                "families": [
+                    "qwen2"
+                ],
+                "parameter_size": "14.8B",
+                "quantization_level": "Q4_K_M"
+            }
+        },
+        "generation_embeddings": {
+            "type": "nomic-bert",
+            "version": "nomic-embed-text",
+            "status": "healthy",
+            "details": {
+                "parent_model": "",
+                "format": "gguf",
+                "family": "nomic-bert",
+                "families": [
+                    "nomic-bert"
+                ],
+                "parameter_size": "137M",
+                "quantization_level": "F16"
+            }
+        },
+        "evaluation_embeddings": {
+            "type": "SentenceTransformer",
+            "version": "BAAI/bge-m3",
+            "status": "healthy",
+            "details": {
+                "embedding_dimension": 1024,
+                "max_seq_length": 8192,
+                "device": "cpu"
+            }
+        },
+        "cross_encoder": {
+            "type": "CrossEncoder",
+            "version": "cross-encoder/ms-marco-MiniLM-L-6-v2",
+            "status": "healthy",
+            "details": {
+                "num_labels": 1,
+                "max_length": 512,
+                "device": "cpu",
+                "activation_fn": "Identity",
+                "modalities": [
+                    [
+                        "text"
+                    ]
+                ]
+            }
+        }
+    }
+}
+```
+
+#### Пример ответа, status = 'degraded' (`200 OK`):
+```json
+{
+    "status": "degraded",
+    "version": "1.0.0",
+    "environment": "dev",
+    "services": {
+        "rag": {
+            "type": "RagService",
+            "version": "1.0.0",
+            "status": "healthy"
+        },
+        "vectorstore": {
+            "type": "FAISS",
+            "version": "1.15.1",
+            "status": "degraded",
+            "details": {
+                "sources_provided": 0,
+                "index_chunks": 5
+            },
+            "description": "Warning: index loaded, but sources not found, index rebuild is not available"
+        },
+        "observer": {
+            "type": "Langfuse",
+            "version": "5.0.4",
+            "status": "healthy"
+        },
+        "generation_llm": {
+            "type": "qwen3",
+            "version": "qwen3:8b",
+            "status": "healthy",
+            "details": {
+                "parent_model": "",
+                "format": "gguf",
+                "family": "qwen3",
+                "families": [
+                    "qwen3"
+                ],
+                "parameter_size": "8.2B",
+                "quantization_level": "Q4_K_M"
+            }
+        },
+        "evaluation_llm": {
+            "type": "qwen2",
+            "version": "qwen2.5:14b",
+            "status": "healthy",
+            "details": {
+                "parent_model": "",
+                "format": "gguf",
+                "family": "qwen2",
+                "families": [
+                    "qwen2"
+                ],
+                "parameter_size": "14.8B",
+                "quantization_level": "Q4_K_M"
+            }
+        },
+        "generation_embeddings": {
+            "type": "nomic-bert",
+            "version": "nomic-embed-text",
+            "status": "healthy",
+            "details": {
+                "parent_model": "",
+                "format": "gguf",
+                "family": "nomic-bert",
+                "families": [
+                    "nomic-bert"
+                ],
+                "parameter_size": "137M",
+                "quantization_level": "F16"
+            }
+        },
+        "evaluation_embeddings": {
+            "type": "SentenceTransformer",
+            "version": "BAAI/bge-m3",
+            "status": "healthy",
+            "details": {
+                "embedding_dimension": 1024,
+                "max_seq_length": 8192,
+                "device": "cpu"
+            }
+        },
+        "cross_encoder": {
+            "type": "CrossEncoder",
+            "version": "cross-encoder/ms-marco-MiniLM-L-6-v2",
+            "status": "healthy",
+            "details": {
+                "num_labels": 1,
+                "max_length": 512,
+                "device": "cpu",
+                "activation_fn": "Identity",
+                "modalities": [
+                    [
+                        "text"
+                    ]
+                ]
+            }
+        }
+    }
+}
+```
+
+#### Пример ответа, status = 'unhealthy' (`200 OK`):
+```json
+{
+    "status": "unhealthy",
+    "version": "1.0.0",
+    "environment": "dev",
+    "services": {
+        "rag": {
+            "type": "RagService",
+            "version": "1.0.0",
+            "status": "healthy"
+        },
+        "vectorstore": {
+            "type": "FAISS",
+            "version": "1.15.1",
+            "status": "healthy",
+            "details": {
+                "sources_provided": 1,
+                "index_chunks": 5
+            }
+        },
+        "observer": {
+            "type": "Langfuse",
+            "version": "5.0.4",
+            "status": "healthy"
+        },
+        "generation_llm": {
+            "type": "unknown",
+            "version": "qwen3:8b",
+            "status": "unhealthy",
+            "description": "Failed to connect to Ollama. Please check that Ollama is downloaded, running and accessible. https://ollama.com/download"
+        },
+        "evaluation_llm": {
+            "type": "unknown",
+            "version": "qwen2.5:14b",
+            "status": "unhealthy",
+            "description": "Failed to connect to Ollama. Please check that Ollama is downloaded, running and accessible. https://ollama.com/download"
+        },
+        "generation_embeddings": {
+            "type": "unknown",
+            "version": "nomic-embed-text",
+            "status": "unhealthy",
+            "description": "Failed to connect to Ollama. Please check that Ollama is downloaded, running and accessible. https://ollama.com/download"
+        },
+        "evaluation_embeddings": {
+            "type": "SentenceTransformer",
+            "version": "BAAI/bge-m3",
+            "status": "healthy",
+            "details": {
+                "embedding_dimension": 1024,
+                "max_seq_length": 8192,
+                "device": "cpu"
+            }
+        },
+        "cross_encoder": {
+            "type": "CrossEncoder",
+            "version": "cross-encoder/ms-marco-MiniLM-L-6-v2",
+            "status": "healthy",
+            "details": {
+                "num_labels": 1,
+                "max_length": 512,
+                "device": "cpu",
+                "activation_fn": "Identity",
+                "modalities": [
+                    [
+                        "text"
+                    ]
+                ]
+            }
         }
     }
 }
@@ -293,4 +545,4 @@ curl -X POST http://127.0.0.1:8000/api/v1/eval/run \
 - CallbackHandler создаётся лениво (через lru_cache), потому что в SDK v5 используется глобальный клиент. Если создать его до инициализации Langfuse, handler падает с ошибкой «public_key not set»
 
 ## Ограничения
-- недетерминированность qwen3:8b: при `temperature=0.1` метрики между прогонами на одном testset гуляют на ±0.1, в связи с чем RAGAS на Ollama нестабилен 
+- недетерминированность qwen3:8b: при `temperature=0.1` метрики между прогонами на одном testset расходятся на ±0.1, в связи с чем RAGAS на Ollama нестабилен 

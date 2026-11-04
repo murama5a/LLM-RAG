@@ -33,7 +33,14 @@ def query(
     rag_service: RagService = Depends(get_rag_service),
     eval_buffer: dict[str, dict] = Depends(get_eval_buffer),
     reference_map: dict[str, str] = Depends(get_reference_map),
-):    
+):
+    if rag_service is None:
+        raise ServiceError(
+            503, 
+            "Service is not ready: LLM/embeddings unavailable", 
+            "SERVICE_NOT_READY",
+        )    
+    
     observer = get_client()
     observer.update_current_span(input=body.question)
     

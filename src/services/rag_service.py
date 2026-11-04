@@ -43,7 +43,7 @@ class RagService:
             )
         else:
             sources = get_sources(settings.data_dir)
-            if(len(sources) == 0):
+            if len(sources) == 0:
                 raise BadRequestError(
                     detail="An error occured while trying to build index: "\
                     "no supported sources found",

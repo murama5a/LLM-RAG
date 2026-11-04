@@ -30,6 +30,9 @@ class EvalSettings(BaseModel):
     keep_alive: int = Field(default=0)
     embedding_model: str = Field(default="BAAI/bge-m3")
 
+class RerankSettings(BaseModel):
+    model: str = Field(default="cross-encoder/ms-marco-MiniLM-L-6-v2")
+
 class Settings(BaseSettings):
     hf_token: SecretStr
     ollama_base_url: str = Field(default="http://localhost:11434")
@@ -45,6 +48,7 @@ class Settings(BaseSettings):
 
     gen: GenSettings = Field(default_factory=GenSettings)
     eval: EvalSettings = Field(default_factory=EvalSettings)
+    rerank: RerankSettings = Field(default_factory=RerankSettings)
 
     model_config = SettingsConfigDict(
         env_file=ENV_CONFIG,

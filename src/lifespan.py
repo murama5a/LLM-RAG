@@ -34,36 +34,51 @@ async def lifespan(app: FastAPI) -> AsyncGenerator[None, None]:
         logger.error("Failed to initialize Langfuse: %s", e)
 
     app.state.gen_llm = create_gen_llm()
-    app.state.eva_llm = create_eval_llm()
-
+    app.state.eval_llm = create_eval_llm()
     app.state.gen_embeddings = get_gen_embeddings()
     app.state.eval_embeddings = get_eval_embeddings()
-
     app.state.reranker = get_reranker()
 
-    app.state.eval_buffer = {}
+    app.state.rag_service = None
+    app.state.eval_buffer = None
+    app.state.reference_map = {}
 
-    app.state.rag_service = RagService(
-        app.state.reranker,
-        app.state.gen_llm
-    )
-
-    chunks = []
-
-    try:
-        chunks = (
-            app.state.rag_service.prepare_index_and_get_chunks(
-                app.state.gen_embeddings
-            )
+    if (app.state.gen_llm is None 
+        or app.state.eval_llm is None
+        or app.state.gen_embeddings is None
+        or app.state.eval_embeddings is None
+        or app.state.reranker is None
+    ):
+        logger.error("Failed to initialize core dependencies")
+    else:
+        app.state.rag_service = RagService(
+            app.state.reranker,
+            app.state.gen_llm,
         )
-    except ServiceError as error:
-        logger.warning("Failed to prepare index: %s", error.detail)
 
-    app.state.reference_map = get_or_generate_reference_map(
-        app.state.gen_llm, 
-        app.state.gen_embeddings, 
-        chunks,
-    )
+        app.state.eval_buffer = {}
+ 
+        chunks = []
+
+        try:
+            chunks = (
+                app.state.rag_service.prepare_index_and_get_chunks(
+                    app.state.gen_embeddings,
+                )
+            )
+        except ServiceError as error:
+            logger.warning("Failed to prepare index: %s", error.detail)
+        except Exception as e:
+            logger.warning("Failed to prepare index: %s", e)
+
+        try:
+            app.state.reference_map = get_or_generate_reference_map(
+                app.state.gen_llm, 
+                app.state.gen_embeddings, 
+                chunks,
+            )
+        except Exception as e:
+            logger.error("Failed to initialize reference map: %s", e)
 
     yield
     

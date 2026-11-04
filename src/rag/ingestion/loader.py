@@ -29,7 +29,7 @@ def get_sources(data_dir: Path) -> list[tuple]:
         if loader_class is None:
             logger.info(
                 "Skipping '%s': unsupported format", 
-                file_path.name
+                file_path.name,
             )
             continue
         else:
@@ -49,13 +49,13 @@ def parse_sources(sources: list[tuple]) -> list[Document]:
             logger.info(
                 "Loaded successfully - %s: %d pages", 
                 file_path.name, 
-                len(loaded)
+                len(loaded),
             )
         except Exception as e:
             logger.info(
                 "An error occured while loading '%s': %s", 
                 file_path.name, 
-                e
+                e,
             )
     
     return pages

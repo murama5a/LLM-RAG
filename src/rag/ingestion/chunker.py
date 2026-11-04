@@ -29,7 +29,7 @@ def chunk_recursively(
 
     logger.info(
         "Sources split operation complete, total chunks: %d", 
-        len(chunks)
+        len(chunks),
     )
 
     return chunks
