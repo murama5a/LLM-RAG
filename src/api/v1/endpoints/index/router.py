@@ -1,9 +1,16 @@
-from fastapi import APIRouter, Request
+from fastapi import APIRouter, Depends
+from langchain_ollama import OllamaEmbeddings
 
 from src.api.v1.endpoints.index.schemas import IndexRebuildResponse
 from src.api.v1.endpoints.schemas import ErrorResponse
+from src.core.dependencies import (
+    get_gen_embeddings, 
+    get_rag_service,
+    get_reference_map,
+)
 from src.core.exceptions import ServiceError
 from src.rag.evaluation import get_or_generate_reference_map
+from src.services.rag_service import RagService
 
 router = APIRouter(prefix="/index", tags=["index"])
 
@@ -16,20 +23,21 @@ router = APIRouter(prefix="/index", tags=["index"])
         503: {"model": ErrorResponse},
     }
 )
-def rebuild_index(request: Request):
-    if request.app.state.rag_service is None:
+def rebuild_index(
+    rag_service: RagService = Depends(get_rag_service),
+    gen_embeddings: OllamaEmbeddings = Depends(get_gen_embeddings),
+    reference_map: dict[str, str] = Depends(get_reference_map),
+):
+    if rag_service is None:
         raise ServiceError(
             503, 
-            "Service is not ready: LLM/embeddings unavailable", 
+            "Service is not ready: LLM/embeddings are unavailable", 
             "SERVICE_NOT_READY",
         )  
 
     try:
         chunks = (
-            request.app.state.rag_service.prepare_index_and_get_chunks(
-                request.app.state.gen_embeddings, 
-                True,
-            )
+            rag_service.prepare_index_and_get_chunks(gen_embeddings, True)
         )
     except ServiceError:
         raise 
@@ -40,10 +48,10 @@ def rebuild_index(request: Request):
             code="OLLAMA_UNAVAILABLE",
         )
     
-    if len(request.app.state.reference_map) == 0:
-        request.app.state.reference_map = get_or_generate_reference_map(
-            request.app.state.gen_llm, 
-            request.app.state.gen_embeddings, 
+    if len(reference_map) == 0:
+        reference_map = get_or_generate_reference_map(
+            rag_service.gen_llm, 
+            gen_embeddings, 
             chunks,
         )
 

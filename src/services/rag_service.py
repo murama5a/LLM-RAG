@@ -3,13 +3,12 @@ from typing import Optional
 from langchain_community.vectorstores import FAISS
 from langchain_core.documents import Document
 from langchain_core.messages import AIMessage
-from langchain_ollama import ChatOllama
+from langchain_ollama import ChatOllama, OllamaEmbeddings
 from sentence_transformers import CrossEncoder
 
 from src.core.exceptions import BadRequestError, ServiceError
 from src.core.settings import settings
 from src.llm.generator import generate_answer
-from src.rag.embeddings import NomicOllamaEmbeddings
 from src.rag.ingestion import chunk_recursively, get_sources, parse_sources 
 from src.rag.reranking import rerank_chunks
 from src.rag.retrieval import retrieve_top_k_results
@@ -32,7 +31,7 @@ class RagService:
 
     def prepare_index_and_get_chunks(
         self,
-        embeddings: NomicOllamaEmbeddings,
+        embeddings: OllamaEmbeddings,
         force_rebuild: bool = False,
     ) -> list[Document]:
         if not force_rebuild and index_exists():
@@ -52,7 +51,7 @@ class RagService:
 
             pages = parse_sources(sources);
             chunks = chunk_recursively(pages)
-
+            
             index = build_index(chunks, embeddings)
 
         self._index = index

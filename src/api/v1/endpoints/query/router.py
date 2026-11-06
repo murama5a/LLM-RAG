@@ -37,7 +37,7 @@ def query(
     if rag_service is None:
         raise ServiceError(
             503, 
-            "Service is not ready: LLM/embeddings unavailable", 
+            "Service is not ready: LLM/embeddings are unavailable", 
             "SERVICE_NOT_READY",
         )    
     

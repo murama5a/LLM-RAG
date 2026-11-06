@@ -1,4 +1,4 @@
-def test_eval_run_returns_400_when_reference_not_found(integration_client):
+def test_eval_run_reference_not_found_returns_400(integration_client):
     query_response = integration_client.post(
         "/api/v1/query", 
         json={"question": "ping"},
@@ -18,7 +18,7 @@ def test_eval_run_returns_400_when_reference_not_found(integration_client):
     )
     assert data["code"] == "REFERENCE_REQUIRED"
 
-def test_eval_run_returns_404_when_request_id_not_found(integration_client):
+def test_eval_run_request_id_not_found_returns_404(integration_client):
     response = integration_client.post(
         "/api/v1/eval/run", 
         json={"request_id": "test_request_id"},

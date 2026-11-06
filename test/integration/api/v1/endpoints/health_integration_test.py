@@ -5,6 +5,17 @@ def test_health_returns_ok(integration_client):
     data = response.json()
     assert data["status"] == "healthy"
 
-    for service in ["observer", "vectorstore"]:
+    services = [
+        "cross_encoder",
+        "evaluation_embeddings",
+        "evaluation_llm",
+        "generation_embeddings",
+        "generation_llm",
+        "observer",
+        "rag",
+        "vectorstore",
+    ]
+
+    for service in services:
         assert service in data["services"]
         assert data["services"][service]["status"] == "healthy"

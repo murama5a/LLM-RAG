@@ -1,8 +1,8 @@
 from langchain_community.vectorstores import FAISS
 from langchain_core.documents import Document
+from langchain_ollama import OllamaEmbeddings
 
 from src.core.settings import settings
-from src.rag.embeddings import NomicOllamaEmbeddings
 
 INDEX_FILE = settings.vectorstore_dir / "index.faiss"
 PKL_FILE = settings.vectorstore_dir / "index.pkl"
@@ -13,7 +13,7 @@ def index_exists() -> bool:
 
 def build_index(
     chunks: list[Document],
-    embeddings: NomicOllamaEmbeddings,
+    embeddings: OllamaEmbeddings,
 ) -> FAISS:
     index = FAISS.from_documents(chunks, embeddings)
     index.save_local(str(settings.vectorstore_dir))

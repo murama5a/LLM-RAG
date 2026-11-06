@@ -1,5 +1,7 @@
 from unittest.mock import Mock, patch
 
+from langchain_huggingface import HuggingFaceEmbeddings
+from langchain_ollama import ChatOllama
 from pandas import DataFrame
 
 from src.core.dependencies import (
@@ -10,9 +12,9 @@ from src.core.dependencies import (
 )
 
 
-def test_eval_returns_scores(unit_client):
-    eval_llm = Mock()
-    eval_embeddings = Mock()
+def test_eval_run_returns_scores(unit_client):
+    eval_llm = Mock(spec=ChatOllama)
+    eval_embeddings = Mock(spec=HuggingFaceEmbeddings)
 
     unit_client.app.dependency_overrides[get_eval_llm] = lambda: eval_llm
     unit_client.app.dependency_overrides[

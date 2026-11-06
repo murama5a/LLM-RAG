@@ -49,8 +49,6 @@ def run_eval(
     eval_embeddings: HuggingFaceEmbeddings = Depends(get_eval_embeddings),
     eval_buffer: dict[str, dict] = Depends(get_eval_buffer),
 ) -> EvalResponse:
-    observer = get_client()
-
     if eval_llm is None:
         raise ServiceError(
             503, 
@@ -58,9 +56,18 @@ def run_eval(
             "EVAL_LLM_UNAVAILABLE",
         )
 
+    if eval_embeddings is None:
+        raise ServiceError(
+            503, 
+            "Evaluation embeddings are unavailable", 
+            "EVAL_EMBEDDINGS_UNAVAILABLE",
+        )
+
+    observer = get_client()
+
     evaluated_data = eval_buffer.get(body.request_id) if eval_buffer else None
     
-    if not evaluated_data:
+    if evaluated_data is None:
         raise NotFoundError(
             detail="Request with the provided ID not found",
             code="REQUEST_ID_NOT_FOUND",

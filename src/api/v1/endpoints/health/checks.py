@@ -1,12 +1,15 @@
 from importlib.metadata import version
+from typing import Optional
 
 import langfuse
-from fastapi import Request
+from langchain_huggingface import HuggingFaceEmbeddings
+from langchain_ollama import ChatOllama, OllamaEmbeddings
 
 from src.api.v1.endpoints.health.schemas import ServiceCheck, ServiceStatus
 from src.core.settings import settings 
 from src.llm.client import get_ollama_model_info
 from src.rag.ingestion import get_sources
+from src.services.rag_service import RagService
 
 
 def compute_overall_status(
@@ -19,23 +22,23 @@ def compute_overall_status(
         return ServiceStatus.DEGRADED
     return ServiceStatus.OK
 
-def check_rag_service(request):
-    service = request.app.state.rag_service
-
-    return ServiceCheck(
+def check_rag_service(service: Optional[RagService]):
+    check_result = ServiceCheck(
         type="RagService",
         version="1.0.0",
-        status=ServiceStatus.OK 
-        if service is not None 
-        else ServiceStatus.FAIL,
-        description=None 
-        if service 
-        else "RagService not initialized (LLM/embeddings unavailable)",
+        status=ServiceStatus.OK,
     )
+    
+    if service is None:
+        check_result.status = ServiceStatus.FAIL
+        check_result.description=(
+            "error: rag service is not initialized "
+            "(LLM/embeddings are unavailable)"
+        )
+    
+    return check_result
 
-def check_vectorstore(request: Request) -> ServiceCheck:
-    rag_service = request.app.state.rag_service
-
+def check_vectorstore(rag_service: Optional[RagService]) -> ServiceCheck:
     try:
         faiss_version = version("faiss-cpu")
     except Exception:
@@ -50,8 +53,9 @@ def check_vectorstore(request: Request) -> ServiceCheck:
     if rag_service is None:
         check_result.status = ServiceStatus.FAIL
         check_result.description = (
-            "Error: unable to check index state, RagService is unavailable" 
-    )   
+            "error: unable to check index state, "
+            "rag service is not initialized" 
+        )   
     else:
         index = rag_service.index
         sources_provided = len(get_sources(settings.data_dir))
@@ -59,14 +63,14 @@ def check_vectorstore(request: Request) -> ServiceCheck:
         if index is None:
             check_result.status = ServiceStatus.FAIL
             check_result.description = (
-                "Error: index not loaded, "
+                "error: index not loaded, "
                 "sources required to rebuild the index" 
                 if sources_provided == 0
-                else "Error: index not loaded, rebuild required"
+                else "error: index not loaded, rebuild required"
             )   
         elif(sources_provided == 0):
             check_result.status = ServiceStatus.DEGRADED
-            check_result.description = "Warning: index loaded, " \
+            check_result.description = "warning: index loaded, " \
                 "but sources not found, index rebuild is not available"
         else:
             check_result.status = ServiceStatus.OK
@@ -91,86 +95,138 @@ def check_observer() -> ServiceCheck:
         ),
     )
 
-def check_ollama_model(model: str) -> ServiceCheck:
+def check_ollama_model(
+    model: str,
+) -> ServiceCheck:
     check_result = ServiceCheck(
         type="unknown",
-        version=model,
+        version="unknown",
         status=ServiceStatus.DEFAULT,
     )
-    
+
     try:
         response = get_ollama_model_info(model)
 
-        if response:
+        check_result.version = model
+
+        if response is None:
+            check_result.description = (
+                "warning: model is available, but details are missing"
+            )
+            check_result.status = ServiceStatus.DEGRADED
+        else:
             check_result.type = response["family"]
             check_result.details = response
             check_result.status = ServiceStatus.OK
-        else:
-            check_result.description = "Model is available, but details are missing"
-            check_result.status = ServiceStatus.DEGRADED
-        
     except Exception as e:
         check_result.status = ServiceStatus.FAIL
         check_result.description = str(e)
 
     return check_result
 
-def check_evaluation_embeddings(request: Request) -> ServiceCheck:
+def check_generation_llm(
+    rag_service: Optional[RagService],
+) -> ServiceCheck:
+    if rag_service is None:
+        return ServiceCheck(
+            type="unknown",
+            version="unknown",
+            status=ServiceStatus.FAIL,
+            description=(
+                "error: unable to get generation LLM status, "
+                "rag service is not initialized"
+            ),
+        )
+    return check_ollama_model(settings.gen.model)
+
+def check_evaluation_llm(model: Optional[ChatOllama]) -> ServiceCheck:
+    if model is None:
+        return ServiceCheck(
+            type="unknown",
+            version="unknown",
+            status=ServiceStatus.FAIL,
+            description="error: evaluation LLM is not initialized",
+        )
+    return check_ollama_model(settings.eval.model)
+
+def check_generation_embeddings(
+    model: Optional[OllamaEmbeddings],
+) -> ServiceCheck:
+    if model is None:
+        return ServiceCheck(
+            type="unknown",
+            version="unknown",
+            status=ServiceStatus.FAIL,
+            description="error: generation embeddings are not initialized",
+        )
+    return check_ollama_model(settings.gen.embedding_model)
+
+def check_evaluation_embeddings(
+        model: Optional[HuggingFaceEmbeddings],
+) -> ServiceCheck:
     check_result = ServiceCheck(
         type="unknown",
         version=settings.eval.embedding_model,
         status=ServiceStatus.DEFAULT,
     )
 
-    model = request.app.state.eval_embeddings
-
-    if model:
-        model_info = model._client
-
-        check_result.type = model_info.__class__.__name__
-        check_result.status = ServiceStatus.OK
-        check_result.details={
-            "embedding_dimension": 
-            model_info.get_sentence_embedding_dimension(),
-            "max_seq_length": model_info.max_seq_length,
-            "device": str(model_info.device),
-        }
-    else:
+    if model is None:
         check_result.status = ServiceStatus.FAIL
-        check_result.description = "error: model not initialized"
+        check_result.description = "error: model is not initialized"
+    else:    
+        try:
+            model_info = model._client
+
+            check_result.type = model_info.__class__.__name__
+            check_result.status = ServiceStatus.OK
+            check_result.details={
+                "embedding_dimension": 
+                model_info.get_embedding_dimension(),
+                "max_seq_length": model_info.max_seq_length,
+                "device": str(model_info.device),
+            }
+        except Exception as e:
+            check_result.status = ServiceStatus.DEGRADED
+            check_result.description = (
+                f"warning: model is loaded but details are unavailable: {e}"
+            )
+
     return check_result
 
-def check_reranker(request: Request) -> ServiceCheck:
+def check_reranker(rag_service: Optional[RagService]) -> ServiceCheck:
     check_result = ServiceCheck(
         type="unknown",
-        version=settings.rerank.model,
+        version="unknown",
         status=ServiceStatus.DEFAULT,
     )
-    
-    model = request.app.state.reranker
 
-    if model:
+    if rag_service is None:
+        check_result.status = ServiceStatus.FAIL
+        check_result.description = "error: rag service is not initialized"
+    else:
+        check_result.version = settings.rerank.model
+
+        model = rag_service.reranker
+
         try:
             check_result.type = model.__class__.__name__
             check_result.status = ServiceStatus.OK
             check_result.details={
                 "num_labels": model.num_labels,
-                "max_length": model.max_length,
+                "max_length": model.max_seq_length,
                 "device": str(model.device),
                 "activation_fn": 
                     model.activation_fn.__class__.__name__ 
                     if model.activation_fn 
                     else "None",
                 "modalities": (
-                    getattr(model, "modalities", None) or ["text"],
+                    getattr(model, "modalities", None) or ["text"]
                 ) 
             }
         except Exception as e:
             check_result.status = ServiceStatus.DEGRADED
             check_result.description = (
-                f"Model loaded but details unavailable: {e}"
+                f"warning: model is loaded but details are unavailable: {e}"
             )
-    else:
-        check_result.status = ServiceStatus.FAIL
-        check_result.description = "error: cross-encoder not initialized"
+
     return check_result

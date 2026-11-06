@@ -239,9 +239,7 @@ curl http://127.0.0.1:8000/api/v1/health
                 "device": "cpu",
                 "activation_fn": "Identity",
                 "modalities": [
-                    [
-                        "text"
-                    ]
+                    "text"
                 ]
             }
         }
@@ -269,7 +267,7 @@ curl http://127.0.0.1:8000/api/v1/health
                 "sources_provided": 0,
                 "index_chunks": 5
             },
-            "description": "Warning: index loaded, but sources not found, index rebuild is not available"
+            "description": "warning: index loaded, but sources not found, index rebuild is not available"
         },
         "observer": {
             "type": "Langfuse",
@@ -341,9 +339,7 @@ curl http://127.0.0.1:8000/api/v1/health
                 "device": "cpu",
                 "activation_fn": "Identity",
                 "modalities": [
-                    [
-                        "text"
-                    ]
+                    "text"
                 ]
             }
         }
@@ -379,19 +375,19 @@ curl http://127.0.0.1:8000/api/v1/health
         },
         "generation_llm": {
             "type": "unknown",
-            "version": "qwen3:8b",
+            "version": "unknown",
             "status": "unhealthy",
             "description": "Failed to connect to Ollama. Please check that Ollama is downloaded, running and accessible. https://ollama.com/download"
         },
         "evaluation_llm": {
             "type": "unknown",
-            "version": "qwen2.5:14b",
+            "version": "unknown",
             "status": "unhealthy",
             "description": "Failed to connect to Ollama. Please check that Ollama is downloaded, running and accessible. https://ollama.com/download"
         },
         "generation_embeddings": {
             "type": "unknown",
-            "version": "nomic-embed-text",
+            "version": "unknown",
             "status": "unhealthy",
             "description": "Failed to connect to Ollama. Please check that Ollama is downloaded, running and accessible. https://ollama.com/download"
         },
@@ -415,9 +411,7 @@ curl http://127.0.0.1:8000/api/v1/health
                 "device": "cpu",
                 "activation_fn": "Identity",
                 "modalities": [
-                    [
-                        "text"
-                    ]
+                    "text"
                 ]
             }
         }

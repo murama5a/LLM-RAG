@@ -32,7 +32,7 @@ def is_model_available(model_name: str):
 def get_ollama_model_info(model_name: str) -> Optional[dict[str, Any]]:
     response = ollama.show(model_name)
 
-    if not response.details:
+    if response.details is None:
         logger.warning(
             "Model '%s' has no details in ollama.show()", 
             model_name,

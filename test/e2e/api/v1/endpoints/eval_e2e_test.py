@@ -1,7 +1,7 @@
 import pytest
 
 
-def test_eval_returns_scores_slow(integration_client):
+def test_eval_run_returns_scores_slow(integration_client):
     reference_map = integration_client.app.state.reference_map
 
     if not reference_map:
@@ -17,9 +17,9 @@ def test_eval_returns_scores_slow(integration_client):
     )
     
     response = integration_client.post(
-            "/api/v1/eval/run", 
-            json={"request_id": query_response.json()["request_id"]},
-        )
+        "/api/v1/eval/run", 
+        json={"request_id": query_response.json()["request_id"]},
+    )
         
     assert response.status_code == 200
     data = response.json()
