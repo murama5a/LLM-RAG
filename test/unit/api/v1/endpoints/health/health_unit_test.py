@@ -1,7 +1,6 @@
 from src.core.dependencies import (
     get_eval_embeddings,
     get_eval_llm,
-    get_gen_embeddings,
     get_rag_service,
 )
 
@@ -17,13 +16,9 @@ def test_health_rag_service_is_not_ready_returns_status_unhealthy(
     ] = lambda: None
 
     unit_client.app.dependency_overrides[
-        get_gen_embeddings
-    ] = lambda: None
-    
-    unit_client.app.dependency_overrides[
         get_rag_service
     ] = lambda: None
-
+    
     response = unit_client.get("/api/v1/health")
     assert response.status_code == 200
 

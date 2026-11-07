@@ -6,6 +6,7 @@ from langchain_core.messages import AIMessage, BaseMessage
 from langchain_ollama import ChatOllama
 from langfuse.langchain import CallbackHandler
 
+from src.core.exceptions import ServiceError
 from src.core.settings import settings
 
 
@@ -33,12 +34,20 @@ def generate_answer(
 ) -> AIMessage:
     messages = set_active_prompt(query, reranked_docs)
 
-    return llm.invoke(
-        messages,
-        config={
-            "callbacks": [_get_handler()]
-        },
-    )
+    try:
+        return llm.invoke(
+            messages,
+            config={
+                "callbacks": [_get_handler()]
+            },
+        )
+    except ConnectionError:
+        raise ServiceError(
+            status_code=503,
+            detail="Generation LLM provider is unavailable, " \
+            "try again later",
+             code="OLLAMA_UNAVAILABLE",
+        )
 
 def stream_answer(
     llm: ChatOllama,
@@ -47,6 +56,14 @@ def stream_answer(
 ) -> Iterator[str]:
     messages = set_active_prompt(query, reranked_docs)
 
-    for chunk in llm.stream(messages):
-        if isinstance(chunk.content, str) and chunk.content:
-            yield chunk.content
+    try:
+        for chunk in llm.stream(messages):
+            if isinstance(chunk.content, str) and chunk.content:
+                yield chunk.content
+    except ConnectionError:
+        raise ServiceError(
+            status_code=503,
+            detail="Generation LLM provider is unavailable, " \
+            "try again later",
+                code="OLLAMA_UNAVAILABLE",
+        )

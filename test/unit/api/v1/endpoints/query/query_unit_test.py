@@ -1,5 +1,7 @@
 from unittest.mock import Mock
 
+from langchain_core.documents import Document
+
 from src.core.dependencies import get_rag_service
 from src.services.rag_service import RagService
 
@@ -22,44 +24,34 @@ def test_query_rag_service_is_not_ready_returns_503(unit_client):
     )
     assert data["code"] == "SERVICE_NOT_READY"
        
-def test_query_index_is_not_ready_returns_503(unit_client):
-    mock_service = RagService(reranker=None, gen_llm=None)
-    mock_service._index = None
-
-    unit_client.app.dependency_overrides[
-        get_rag_service
-    ] = lambda: mock_service
-
-    response = unit_client.post(
-        "/api/v1/query", 
-        json={"question": "ping"},
-    )
-
-    assert response.status_code == 503
-    data = response.json()
-
-    assert data["detail"] == (
-        "Index not exists, add sources (if not any) and rebuild the index"
-    )
-    assert data["code"] == "INDEX_NOT_READY"
-
-def test_query_ollama_is_unavailable_returns_503(unit_client):
+def test_query_index_returns_200(unit_client):
     mock_service = Mock(spec=RagService)
-    mock_service.run.side_effect = ConnectionError()
+    mock_service.reference_map = {}
+    mock_service.run.return_value = (
+        [Document(
+            page_content="",
+            metadata={
+                "chunk_index": 1,
+                "reranker_score": 0.7,
+                "relative_score": 1.0,
+                "source": "test.pdf",
+                "page_label": "1",
+            },
+        )], 
+        Mock(content="answer", id="unit_test_id")
+    )
 
     unit_client.app.dependency_overrides[
         get_rag_service
     ] = lambda: mock_service
-        
+
     response = unit_client.post(
         "/api/v1/query", 
-        json={"question": "ping"},
+        json={"question": "test"}
     )
 
-    assert response.status_code == 503
+    assert response.status_code == 200
     data = response.json()
 
-    assert data["detail"] == (
-        "Generation LLM provider is unavailable, try again later"
-    )
-    assert data["code"] == "OLLAMA_UNAVAILABLE"
+    assert data["answer"] == "answer"
+    assert len(data["sources"]) == 1

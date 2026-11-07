@@ -8,6 +8,7 @@ from sentence_transformers import CrossEncoder
 
 from src.core.exceptions import BadRequestError, ServiceError
 from src.core.settings import settings
+from src.rag.testset import get_or_generate_reference_map
 from src.llm.generator import generate_answer
 from src.rag.ingestion import chunk_recursively, get_sources, parse_sources 
 from src.rag.reranking import rerank_chunks
@@ -20,24 +21,28 @@ class RagService:
         self, 
         reranker: CrossEncoder,
         gen_llm: ChatOllama,
+        gen_embeddings: OllamaEmbeddings,
     ):
         self._index: Optional[FAISS] = None
+        self._chunks: list[Document] = []
         self.reranker = reranker
         self.gen_llm = gen_llm
+        self.gen_embeddings = gen_embeddings
+        self.reference_map: dict[str, str] = {}
 
     @property
     def index(self) -> Optional[FAISS]:
         return self._index
 
-    def prepare_index_and_get_chunks(
-        self,
-        embeddings: OllamaEmbeddings,
-        force_rebuild: bool = False,
-    ) -> list[Document]:
+    @property
+    def chunks(self) -> list[Document]:
+        return self._chunks
+
+    def prepare_index(self,force_rebuild: bool = False):
         if not force_rebuild and index_exists():
             index = FAISS.load_local(
                 str(settings.vectorstore_dir), 
-                embeddings, 
+                self.gen_embeddings, 
                 allow_dangerous_deserialization=True,
             )
         else:
@@ -52,11 +57,34 @@ class RagService:
             pages = parse_sources(sources);
             chunks = chunk_recursively(pages)
             
-            index = build_index(chunks, embeddings)
+            index = build_index(chunks, self.gen_embeddings)
 
         self._index = index
+        self._chunks = get_index_chunks(index)
 
-        return get_index_chunks(index)
+    def rebuild_index(
+        self,
+        force_rebuild: bool = False,
+    ):
+        try:
+            self.prepare_index(force_rebuild)
+        except ServiceError:
+            raise 
+        except ConnectionError:
+            raise ServiceError(
+                status_code=503,
+                detail="Embedding provider is unavailable, try again later",
+                code="OLLAMA_UNAVAILABLE",
+            )
+
+        if not self.reference_map:
+            reference_map = get_or_generate_reference_map(
+                self.gen_llm,
+                self.gen_embeddings,
+                self._chunks,
+            )
+
+            self.reference_map = reference_map
 
     def run(
         self,
@@ -84,7 +112,7 @@ class RagService:
             top_k_results, 
             top_k_final,
         )
-
+        
         response = generate_answer(
             self.gen_llm, 
             question, 

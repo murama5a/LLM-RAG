@@ -8,11 +8,12 @@ from src.core.dependencies import (
     get_eval_buffer,
     get_eval_embeddings, 
     get_eval_llm, 
-    get_reference_map,
 )
+from src.services.rag_service import RagService
 
 
 def test_eval_run_returns_scores(unit_client):
+    rag_service = Mock(spec=RagService)
     eval_llm = Mock(spec=ChatOllama)
     eval_embeddings = Mock(spec=HuggingFaceEmbeddings)
 
@@ -31,7 +32,7 @@ def test_eval_run_returns_scores(unit_client):
         }
     }
     
-    unit_client.app.dependency_overrides[get_reference_map] = lambda: {
+    rag_service.reference_map = {
         "user_input": ["test question"],
         "reference": ["test reference"],
     }

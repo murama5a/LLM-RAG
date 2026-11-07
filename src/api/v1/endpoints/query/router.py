@@ -12,7 +12,6 @@ from src.api.v1.endpoints.schemas import ErrorResponse
 from src.core.dependencies import (
     get_eval_buffer, 
     get_rag_service,
-    get_reference_map,
 )
 from src.core.exceptions import ServiceError
 from src.services.rag_service import RagService
@@ -32,7 +31,6 @@ def query(
     body: QueryRequest,
     rag_service: RagService = Depends(get_rag_service),
     eval_buffer: dict[str, dict] = Depends(get_eval_buffer),
-    reference_map: dict[str, str] = Depends(get_reference_map),
 ):
     if rag_service is None:
         raise ServiceError(
@@ -44,17 +42,7 @@ def query(
     observer = get_client()
     observer.update_current_span(input=body.question)
     
-    try:
-        sorted_results, response = rag_service.run(body.question)
-    except ServiceError:
-        raise 
-    except ConnectionError:
-        raise ServiceError(
-            status_code=503,
-            detail="Generation LLM provider is unavailable, " \
-            "try again later",
-            code="OLLAMA_UNAVAILABLE",
-        )
+    sorted_results, response = rag_service.run(body.question)
 
     request_id = str(response.id)[8:]
     
@@ -63,7 +51,7 @@ def query(
         "question": body.question,
         "response": response.content,
         "contexts": [doc.page_content for doc in sorted_results],
-        "reference": reference_map.get(body.question),
+        "reference": rag_service.reference_map.get(body.question),
     }
 
     sources = [

@@ -3,7 +3,7 @@ from typing import Optional
 
 import langfuse
 from langchain_huggingface import HuggingFaceEmbeddings
-from langchain_ollama import ChatOllama, OllamaEmbeddings
+from langchain_ollama import ChatOllama
 
 from src.api.v1.endpoints.health.schemas import ServiceCheck, ServiceStatus
 from src.core.settings import settings 
@@ -150,9 +150,9 @@ def check_evaluation_llm(model: Optional[ChatOllama]) -> ServiceCheck:
     return check_ollama_model(settings.eval.model)
 
 def check_generation_embeddings(
-    model: Optional[OllamaEmbeddings],
+    rag_service: Optional[RagService],
 ) -> ServiceCheck:
-    if model is None:
+    if rag_service is None:
         return ServiceCheck(
             type="unknown",
             version="unknown",
