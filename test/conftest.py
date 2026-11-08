@@ -13,8 +13,6 @@ def pytest_collection_modifyitems(items):
         
         if ("test", "unit") in adjacent:
             item.add_marker(pytest.mark.unit)
-        elif ("test", "contract") in adjacent:
-            item.add_marker(pytest.mark.contract)
         elif ("test", "e2e") in adjacent:
             item.add_marker(pytest.mark.e2e)
             item.add_marker(pytest.mark.slow)
@@ -35,3 +33,4 @@ def unit_client():
     yield client
     
     app.dependency_overrides.clear()
+    
