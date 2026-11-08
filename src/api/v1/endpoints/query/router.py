@@ -35,8 +35,8 @@ def query(
     if rag_service is None:
         raise ServiceError(
             503, 
-            "Service is not ready: LLM/embeddings are unavailable", 
-            "SERVICE_NOT_READY",
+            "RAG service is not ready: LLM/embeddings are unavailable", 
+            "RAG_SERVICE_NOT_READY",
         )    
     
     observer = get_client()

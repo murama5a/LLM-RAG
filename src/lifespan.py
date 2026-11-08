@@ -12,6 +12,7 @@ from src.rag.embeddings import get_eval_embeddings, get_gen_embeddings
 from src.rag.testset import get_or_generate_reference_map
 from src.rag.reranking import get_reranker
 from src.services.rag_service import RagService
+from src.services.eval_service import EvalService
 
 logging.basicConfig(
     level=logging.INFO,
@@ -34,20 +35,22 @@ async def lifespan(app: FastAPI) -> AsyncGenerator[None, None]:
         logger.error("Failed to initialize Langfuse: %s", e)
 
     gen_llm = create_gen_llm()
-    app.state.eval_llm = create_eval_llm()
+    eval_llm = create_eval_llm()
 
     gen_embeddings = get_gen_embeddings()
-    app.state.eval_embeddings = get_eval_embeddings()
+    eval_embeddings = get_eval_embeddings()
 
     reranker = get_reranker()
 
     app.state.rag_service = None
+    app.state.eval_service = None
+    
     app.state.eval_buffer = None
 
     if (gen_llm is None 
-        or app.state.eval_llm is None
+        or eval_llm is None
         or gen_embeddings is None
-        or app.state.eval_embeddings is None
+        or eval_embeddings is None
         or reranker is None
     ):
         logger.error("Failed to initialize core dependencies")
@@ -56,6 +59,11 @@ async def lifespan(app: FastAPI) -> AsyncGenerator[None, None]:
             reranker,
             gen_llm,
             gen_embeddings,
+        )
+
+        app.state.eval_service = EvalService(
+            eval_llm,
+            eval_embeddings, 
         )
 
         app.state.eval_buffer = {}

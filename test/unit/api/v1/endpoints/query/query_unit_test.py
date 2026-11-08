@@ -20,9 +20,9 @@ def test_query_rag_service_is_not_ready_returns_503(unit_client):
     data = response.json()
 
     assert data["detail"] == (
-        "Service is not ready: LLM/embeddings are unavailable"
+        "RAG service is not ready: LLM/embeddings are unavailable"
     )
-    assert data["code"] == "SERVICE_NOT_READY"
+    assert data["code"] == "RAG_SERVICE_NOT_READY"
        
 def test_query_index_returns_200(unit_client):
     mock_service = Mock(spec=RagService)

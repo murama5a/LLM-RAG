@@ -7,6 +7,7 @@ from langchain_ollama import ChatOllama, OllamaEmbeddings
 from src.api.v1.endpoints.health.schemas import ServiceStatus
 from src.core.settings import settings
 from src.services.rag_service import RagService
+from src.services.eval_service import EvalService
 
 from src.api.v1.endpoints.health.checks import (
     check_evaluation_embeddings,
@@ -230,8 +231,11 @@ def test_check_eval_embeddings_model_is_not_ready():
 def test_check_eval_embeddings_service_is_ready_model_info_exists():
     device = "cpu"
     
-    service = Mock(spec=HuggingFaceEmbeddings)
-    service._client = Mock(device=device)
+    service = EvalService(
+        eval_llm=Mock(spec=ChatOllama),
+        eval_embeddings=Mock(spec=HuggingFaceEmbeddings)
+    )
+    service.eval_embeddings._client = Mock(device=device)
 
     check_result = check_evaluation_embeddings(service)
 

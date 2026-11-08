@@ -21,8 +21,8 @@ def rebuild_index(rag_service: RagService = Depends(get_rag_service)):
     if rag_service is None:
         raise ServiceError(
             503, 
-            "Service is not ready: LLM/embeddings are unavailable", 
-            "SERVICE_NOT_READY",
+            "RAG service is not ready: LLM/embeddings are unavailable", 
+            "RAG_SERVICE_NOT_READY",
         )  
 
     rag_service.rebuild_index(True)

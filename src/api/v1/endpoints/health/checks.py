@@ -2,15 +2,13 @@ from importlib.metadata import version
 from typing import Optional
 
 import langfuse
-from langchain_huggingface import HuggingFaceEmbeddings
-from langchain_ollama import ChatOllama
 
 from src.api.v1.endpoints.health.schemas import ServiceCheck, ServiceStatus
 from src.core.settings import settings 
 from src.llm.client import get_ollama_model_info
 from src.rag.ingestion import get_sources
 from src.services.rag_service import RagService
-
+from src.services.eval_service import EvalService
 
 def compute_overall_status(
     services: dict[str, ServiceCheck],
@@ -139,8 +137,10 @@ def check_generation_llm(
         )
     return check_ollama_model(settings.gen.model)
 
-def check_evaluation_llm(model: Optional[ChatOllama]) -> ServiceCheck:
-    if model is None:
+def check_evaluation_llm(
+    eval_service: Optional[EvalService],
+) -> ServiceCheck:
+    if eval_service is None:
         return ServiceCheck(
             type="unknown",
             version="unknown",
@@ -162,7 +162,7 @@ def check_generation_embeddings(
     return check_ollama_model(settings.gen.embedding_model)
 
 def check_evaluation_embeddings(
-        model: Optional[HuggingFaceEmbeddings],
+    eval_service: Optional[EvalService],
 ) -> ServiceCheck:
     check_result = ServiceCheck(
         type="unknown",
@@ -170,12 +170,14 @@ def check_evaluation_embeddings(
         status=ServiceStatus.DEFAULT,
     )
 
-    if model is None:
+    if eval_service is None:
         check_result.status = ServiceStatus.FAIL
-        check_result.description = "error: model is not initialized"
+        check_result.description = (
+            "error: evaluation embeddings are not initialized"
+        )
     else:    
         try:
-            model_info = model._client
+            model_info = eval_service.eval_embeddings._client
 
             check_result.type = model_info.__class__.__name__
             check_result.status = ServiceStatus.OK

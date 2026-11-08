@@ -1,5 +1,3 @@
-from langchain_huggingface import HuggingFaceEmbeddings
-from langchain_ollama import ChatOllama
 from fastapi import APIRouter, Depends
 
 from src.api.v1.endpoints.health.checks import (
@@ -15,11 +13,11 @@ from src.api.v1.endpoints.health.checks import (
 )
 from src.api.v1.endpoints.health.schemas import HealthResponse
 from src.core.dependencies import (
-    get_eval_embeddings,
-    get_eval_llm,
+    get_eval_service,
     get_rag_service,
 )
 from src.services.rag_service import RagService
+from src.services.eval_service import EvalService
 
 router = APIRouter(tags=["health"])
 
@@ -31,18 +29,17 @@ router = APIRouter(tags=["health"])
 )
 def health(
     rag_service: RagService = Depends(get_rag_service),
-    eval_llm: ChatOllama = Depends(get_eval_llm),
-    eval_embeddings: HuggingFaceEmbeddings = Depends(get_eval_embeddings),
+    eval_service: EvalService = Depends(get_eval_service),
 ):
     services={
         "rag": check_rag_service(rag_service),
         "vectorstore" : check_vectorstore(rag_service),
         "observer": check_observer(),
         "generation_llm": check_generation_llm(rag_service),
-        "evaluation_llm": check_evaluation_llm(eval_llm),
+        "evaluation_llm": check_evaluation_llm(eval_service),
         "generation_embeddings": check_generation_embeddings(rag_service),
         "evaluation_embeddings": check_evaluation_embeddings(
-            eval_embeddings
+            eval_service
         ),
         "cross_encoder": check_reranker(rag_service),
     }
