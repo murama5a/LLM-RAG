@@ -8,17 +8,11 @@ from src.core.dependencies import (
     get_eval_buffer,
     get_eval_service, 
 )
-from src.services.rag_service import RagService
+
 from src.services.eval_service import EvalService
 
 
-def test_eval_run_returns_200(unit_client):
-    rag_service = Mock(spec=RagService)
-    rag_service.reference_map = {
-        "user_input": ["test question"],
-        "reference": ["test reference"],
-    }
-    
+def test_eval_run_returns_200(unit_client):   
     mock_scores = DataFrame({
         "faithfulness": [0.9],
         "answer_relevancy": [0.8],
@@ -67,3 +61,21 @@ def test_eval_run_returns_200(unit_client):
         "llm_context_precision_with_reference"
     ] == 0.7
     assert data["metrics"]["context_recall"] == 1.0
+
+def test_eval_run_eval_service_is_not_ready_returns_503(unit_client):
+    unit_client.app.dependency_overrides[
+        get_eval_service
+    ] = lambda: None
+
+    response = unit_client.post(
+        "/api/v1/eval/run",
+        json={"request_id": "test_request_id"},
+    )
+
+    assert response.status_code == 503
+    data = response.json()
+
+    assert data["detail"] == (
+        "Eval service is not ready: LLM/embeddings are unavailable"
+    )
+    assert data["code"] == "EVAL_SERVICE_NOT_READY"
