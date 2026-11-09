@@ -1,10 +1,10 @@
 from fastapi import APIRouter, Depends
 
-from src.api.v1.endpoints.index.schemas import IndexRebuildResponse
-from src.api.v1.endpoints.schemas import ErrorResponse
+from src.api.v1.dto.index import IndexRebuildResponse
+from src.api.v1.dto.error import ErrorResponse
 from src.core.dependencies import get_rag_service
 from src.core.exceptions import ServiceError
-from src.services.rag_service import RagService
+from src.services.rag.service import RagService
 
 router = APIRouter(prefix="/index", tags=["index"])
 

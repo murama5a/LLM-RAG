@@ -1,4 +1,4 @@
-from src.api.v1.endpoints.health.schemas import ServiceStatus, ServiceCheck
+from src.api.v1.dto.health import ServiceStatus, ServiceCheck
 
 
 UNHEALTHY_SERVICE = ServiceCheck(

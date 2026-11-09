@@ -8,11 +8,10 @@ from src.core.dependencies import (
     get_eval_buffer,
     get_eval_service, 
 )
+from src.services.eval.service import EvalService
 
-from src.services.eval_service import EvalService
 
-
-def test_eval_run_returns_200(unit_client):   
+def test_eval_run_returns_200(unit_client, mocker):   
     mock_scores = DataFrame({
         "faithfulness": [0.9],
         "answer_relevancy": [0.8],
@@ -20,12 +19,14 @@ def test_eval_run_returns_200(unit_client):
         "context_recall": [1.0],
     })
     
+    mocker.patch(
+        "src.services.eval.service.evaluate_answer", 
+        return_value=mock_scores
+    )
+
     eval_service = EvalService(
         eval_llm=Mock(spec=ChatOllama),
         eval_embeddings=Mock(spec=HuggingFaceEmbeddings),
-    )
-    eval_service.run_evaluation = Mock(
-        return_value=(mock_scores, {"trace_id": "trace_123"})
     )
 
     unit_client.app.dependency_overrides[
@@ -36,7 +37,7 @@ def test_eval_run_returns_200(unit_client):
         "test_request_id": {
             "trace_id": "trace_123",
             "question": "test question",
-            "response": "test answer",
+            "answer": "test answer",
             "contexts": ["ctx1", "ctx2"],
             "reference": "test reference",
         }

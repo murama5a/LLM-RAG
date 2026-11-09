@@ -2,8 +2,9 @@ from typing import Optional
 
 from fastapi import Request
 
-from src.services.rag_service import RagService
-from src.services.eval_service import EvalService
+from src.services.eval.service import EvalService
+from src.services.rag.service import RagService
+
 
 def get_eval_buffer(request: Request) -> Optional[dict[str, dict]]:
     return request.app.state.eval_buffer

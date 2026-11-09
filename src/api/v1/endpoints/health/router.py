@@ -11,13 +11,13 @@ from src.api.v1.endpoints.health.checks import (
     check_vectorstore,
     compute_overall_status, 
 )
-from src.api.v1.endpoints.health.schemas import HealthResponse
+from src.api.v1.dto.health import HealthResponse
 from src.core.dependencies import (
     get_eval_service,
     get_rag_service,
 )
-from src.services.rag_service import RagService
-from src.services.eval_service import EvalService
+from src.services.eval.service import EvalService
+from src.services.rag.service import RagService
 
 router = APIRouter(tags=["health"])
 

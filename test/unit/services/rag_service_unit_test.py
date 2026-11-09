@@ -6,15 +6,15 @@ from langchain_ollama import ChatOllama, OllamaEmbeddings
 from sentence_transformers import CrossEncoder
 
 from src.core.exceptions import BadRequestError, ServiceError
-from src.services.rag_service import RagService
+from src.services.rag.service import RagService
 
 
 def test_prepare_index_sources_not_found_raises_bad_request(mocker):
     mocker.patch(
-        "src.services.rag_service.index_exists", 
+        "src.services.rag.service.index_exists", 
         return_value=False,
     )
-    mocker.patch("src.services.rag_service.get_sources", return_value=[])
+    mocker.patch("src.services.rag.service.get_sources", return_value=[])
 
     mock_service = RagService(
         reranker=Mock(spec=CrossEncoder),
@@ -34,7 +34,7 @@ def test_prepare_index_sources_not_found_raises_bad_request(mocker):
 
 def test_rebuild_index_ollama_is_unavailable_raises_service_error(mocker):
     mocker.patch(
-        "src.services.rag_service.build_index", 
+        "src.services.rag.service.build_index", 
         side_effect=ConnectionError(),
     )
     
@@ -72,15 +72,15 @@ def test_run_index_not_exists_raises_service_error():
 
 def test_run_ollama_is_unavailable_raises_service_error(mocker):
     mocker.patch(
-        "src.services.rag_service.retrieve_top_k_results", 
+        "src.services.rag.service.retrieve_top_k_results", 
         return_value = [Document(page_content="chunk")],
     )
     mocker.patch(
-        "src.services.rag_service.rerank_chunks", 
+        "src.services.rag.service.rerank_chunks", 
         return_value = [Document(page_content="reranked_chunk")],
     )
     mocker.patch(
-        "src.services.rag_service.generate_answer", 
+        "src.services.rag.service.generate_answer", 
         side_effect=ServiceError(
             status_code=503,
             detail="Ollama is unavailable",

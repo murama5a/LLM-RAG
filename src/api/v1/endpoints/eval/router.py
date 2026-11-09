@@ -1,27 +1,14 @@
-from datetime import datetime, timezone
-
 from fastapi import APIRouter, Depends
 from langfuse import get_client
 
-from src.api.v1.endpoints.schemas import ErrorResponse
-from src.api.v1.endpoints.eval.schemas import (
-    EvalMetrics, 
-    EvalRequest, 
-    EvalResponse,
-)
+from src.api.v1.dto.error import ErrorResponse
+from src.api.v1.dto.eval import EvalRequest
 from src.core.dependencies import get_eval_buffer, get_eval_service
 from src.core.exceptions import ServiceError
-from src.core.settings import settings
-from src.services.eval_service import EvalService
+from src.services.eval.service import EvalService
+from src.services.eval.schemas import EvalResponse
 
 router = APIRouter(prefix="/eval", tags=["eval"])
-
-metric_names = [
-    "faithfulness",
-    "answer_relevancy",
-    "llm_context_precision_with_reference",
-    "context_recall",
-]
 
 
 @router.post(
@@ -46,36 +33,17 @@ def run_eval(
 
     observer = get_client()
 
-    scores, evaluated_data = eval_service.run_evaluation(
+    response, trace_id = eval_service.run_evaluation(
         body.request_id, 
         eval_buffer
     )
 
-    for metric_name in metric_names:
-        if metric_name in scores:
-            value = scores[metric_name]
-                    
-            observer.create_score(
-                name=metric_name,
-                value=float(value.item()),
-                trace_id=evaluated_data["trace_id"],
-                data_type="NUMERIC",
-            )
-
-    return EvalResponse(
-        request_id=body.request_id,
-        judge_model=settings.eval.model,
-        evaluated_at=(
-            datetime
-            .now(timezone.utc)
-            .isoformat()
-            .replace("+00:00", "Z")
-        ),
-        metrics=EvalMetrics(
-            faithfulness=scores["faithfulness"].item(),
-            answer_relevancy=scores["answer_relevancy"].item(),
-            llm_context_precision_with_reference=
-                scores["llm_context_precision_with_reference"].item(),
-            context_recall=scores["context_recall"].item(),
+    for metric_name, score in response.metrics.model_dump().items():
+        observer.create_score(
+            name=metric_name,
+            value=float(score),
+            trace_id=trace_id,
+            data_type="NUMERIC",
         )
-    ) 
+
+    return response

@@ -1,7 +1,6 @@
 import pytest
 from fastapi.testclient import TestClient
 
-from src.core.dependencies import get_eval_buffer
 from src.main import app  
 
 
@@ -26,11 +25,13 @@ def integration_client():
 
 @pytest.fixture
 def unit_client():
-    app.dependency_overrides[get_eval_buffer] = lambda: {}
-
     client = TestClient(app)
-
     yield client
-    
+
+@pytest.fixture(autouse=True)
+def clear_overrides():
     app.dependency_overrides.clear()
-    
+    app.state.eval_buffer = {}
+    yield
+    app.dependency_overrides.clear()
+    app.state.eval_buffer = {}

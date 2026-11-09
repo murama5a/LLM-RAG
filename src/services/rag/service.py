@@ -1,8 +1,8 @@
+from pathlib import Path
 from typing import Optional
 
 from langchain_community.vectorstores import FAISS
 from langchain_core.documents import Document
-from langchain_core.messages import AIMessage
 from langchain_ollama import ChatOllama, OllamaEmbeddings
 from sentence_transformers import CrossEncoder
 
@@ -14,6 +14,7 @@ from src.rag.ingestion import chunk_recursively, get_sources, parse_sources
 from src.rag.reranking import rerank_chunks
 from src.rag.retrieval import retrieve_top_k_results
 from src.rag.vectorstore import build_index, get_index_chunks, index_exists
+from src.services.rag.schemas import QueryResponse, Source
 
 
 class RagService:
@@ -91,7 +92,7 @@ class RagService:
         question: str,
         top_k_retrieve: int = 50, 
         top_k_final: int = 5,
-    ) -> tuple[list[Document], AIMessage]:
+    ) -> tuple[QueryResponse, list[str]]:
         if self._index is None:
             raise ServiceError(
                 status_code=503,
@@ -119,4 +120,24 @@ class RagService:
             sorted_results,
         )
 
-        return sorted_results, response
+        sources = [
+            Source(
+                document=Path(doc.metadata.get("source", "unknown")).name,
+                page_number=str(doc.metadata.get("page_label", 0)),
+                chunk_index=doc.metadata.get("chunk_index"),
+                reranker_score=doc.metadata.get("reranker_score"),
+                relative_score=doc.metadata.get("relative_score"),
+                chunk=f"{doc.page_content[:500]}...", 
+            )
+            for doc in sorted_results
+        ]
+
+        query_response = QueryResponse(
+            request_id=str(response.id)[8:],
+            answer=response.content,
+            sources=sources,
+        )
+
+        contexts = [doc.page_content for doc in sorted_results]
+
+        return query_response, contexts

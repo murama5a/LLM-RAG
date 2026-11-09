@@ -3,8 +3,8 @@ import logging
 from fastapi import FastAPI, Request
 from fastapi.responses import JSONResponse
 
+from src.api.v1.dto.error import ErrorResponse
 from src.api.v1.endpoints import api_router
-from src.api.v1.endpoints.schemas import ErrorResponse
 from src.core.exceptions import ServiceError
 from src.lifespan import lifespan
 

@@ -4,10 +4,11 @@ from unittest.mock import Mock, PropertyMock
 from langchain_huggingface import HuggingFaceEmbeddings
 from langchain_ollama import ChatOllama, OllamaEmbeddings
 
-from src.api.v1.endpoints.health.schemas import ServiceStatus
+from src.api.v1.dto.health import ServiceStatus
 from src.core.settings import settings
-from src.services.rag_service import RagService
-from src.services.eval_service import EvalService
+from src.services.eval.service import EvalService
+from src.services.rag.service import RagService
+
 
 from src.api.v1.endpoints.health.checks import (
     check_evaluation_embeddings,

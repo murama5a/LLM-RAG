@@ -1,20 +1,12 @@
-from pathlib import Path
-
 from fastapi import APIRouter, Depends
 from langfuse import get_client, observe
 
-from src.api.v1.endpoints.query.schemas import (
-    QueryRequest, 
-    QueryResponse, 
-    Source,
-)
-from src.api.v1.endpoints.schemas import ErrorResponse
-from src.core.dependencies import (
-    get_eval_buffer, 
-    get_rag_service,
-)
+from src.api.v1.dto.query import QueryRequest
+from src.api.v1.dto.error import ErrorResponse
+from src.core.dependencies import get_eval_buffer, get_rag_service
 from src.core.exceptions import ServiceError
-from src.services.rag_service import RagService
+from src.services.rag.schemas import QueryResponse
+from src.services.rag.service import RagService
 
 router = APIRouter(tags=["query"])
 
@@ -42,37 +34,19 @@ def query(
     observer = get_client()
     observer.update_current_span(input=body.question)
     
-    sorted_results, response = rag_service.run(body.question)
+    response, contexts = rag_service.run(body.question)
 
-    request_id = str(response.id)[8:]
-    
-    eval_buffer[request_id] = {
+    eval_buffer[response.request_id] = {
         "trace_id": observer.get_current_trace_id(),
         "question": body.question,
-        "response": response.content,
-        "contexts": [doc.page_content for doc in sorted_results],
+        "answer": response.answer,
+        "contexts": contexts,
         "reference": rag_service.reference_map.get(body.question),
     }
 
-    sources = [
-        Source(
-            document=Path(doc.metadata.get("source", "unknown")).name,
-            page_number=int(doc.metadata.get("page_label", 0)),
-            chunk_index=doc.metadata.get("chunk_index"),
-            reranker_score=doc.metadata.get("reranker_score"),
-            relative_score=doc.metadata.get("relative_score"),
-            chunk=f"{doc.page_content[:500]}...", 
-        )
-        for doc in sorted_results
-    ]
-
     observer.update_current_span(output={
-        "answer": response.content,
-        "num_sources": len(sorted_results),
+        "answer": response.answer,
+        "num_sources": len(contexts),
     })
 
-    return QueryResponse(
-        request_id=request_id,
-        answer=response.content,
-        sources=sources,
-    )
+    return response

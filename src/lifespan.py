@@ -11,8 +11,8 @@ from src.evaluation.testset import get_or_generate_reference_map
 from src.models.embeddings import get_eval_embeddings, get_gen_embeddings
 from src.models.llm_client import create_eval_llm, create_gen_llm
 from src.models.reranker import get_reranker
-from src.services.rag_service import RagService
-from src.services.eval_service import EvalService
+from src.services.rag.service import RagService
+from src.services.eval.service import EvalService
 
 logging.basicConfig(
     level=logging.INFO,

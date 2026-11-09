@@ -1,9 +1,8 @@
 from unittest.mock import Mock
 
-from langchain_core.documents import Document
-
 from src.core.dependencies import get_rag_service
-from src.services.rag_service import RagService
+from src.services.rag.schemas import QueryResponse, Source
+from src.services.rag.service import RagService
 
 
 def test_query_rag_service_is_not_ready_returns_503(unit_client):
@@ -26,19 +25,23 @@ def test_query_rag_service_is_not_ready_returns_503(unit_client):
        
 def test_query_index_returns_200(unit_client):
     mock_service = Mock(spec=RagService)
-    mock_service.reference_map = {}
+    mock_service.reference_map = {"test": "answer"}
+
+    mock_response = QueryResponse(
+        request_id="test_requst_id",
+        answer="answer",
+        sources=[Source(
+            document="doc",
+            page_number=1,
+            chunk_index=1,
+            reranker_score=0.7,
+            relative_score=0.8,
+            chunk="chunk"
+    )])
+
     mock_service.run.return_value = (
-        [Document(
-            page_content="",
-            metadata={
-                "chunk_index": 1,
-                "reranker_score": 0.7,
-                "relative_score": 1.0,
-                "source": "test.pdf",
-                "page_label": "1",
-            },
-        )], 
-        Mock(content="answer", id="unit_test_id")
+        mock_response,
+        ["ctx1", "ctx2"]
     )
 
     unit_client.app.dependency_overrides[
@@ -49,6 +52,8 @@ def test_query_index_returns_200(unit_client):
         "/api/v1/query", 
         json={"question": "test"}
     )
+
+    assert unit_client.app.state.eval_buffer["test_requst_id"]["reference"] == "answer"
 
     assert response.status_code == 200
     data = response.json()

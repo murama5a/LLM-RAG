@@ -6,7 +6,7 @@ from langchain_huggingface import HuggingFaceEmbeddings
 from pandas import DataFrame
 
 from src.core.exceptions import NotFoundError, BadRequestError, ServiceError
-from src.services.eval_service import EvalService
+from src.services.eval.service import EvalService
 
 
 def test_run_evaluation_eval_data_is_empty_raises_not_found():
@@ -43,7 +43,7 @@ def test_run_evaluation_reference_not_exists_raises_bad_request(reference):
 
 def test_run_evaluation_ollama_is_unavailable_raises_service_error(mocker):   
     mocker.patch(
-        "src.services.eval_service.evaluate_answer", 
+        "src.services.eval.service.evaluate_answer", 
         side_effect = ConnectionError()
     )
     
@@ -55,8 +55,9 @@ def test_run_evaluation_ollama_is_unavailable_raises_service_error(mocker):
     with pytest.raises(ServiceError) as error:
         mock_service.run_evaluation("test_request_id", {
             "test_request_id": {
+                "trace_id": "trace_123",
                 "question": "question",
-                "response": "response",
+                "answer": "answer",
                 "contexts": ["ctx_1", "ctx_2"],
                 "reference": "reference",
             }
@@ -77,7 +78,7 @@ def test_run_evaluation_success_returns_scores(mocker):
     })
 
     mocker.patch(
-        "src.services.eval_service.evaluate_answer", 
+        "src.services.eval.service.evaluate_answer", 
         return_value=mock_scores
     )
     
@@ -86,17 +87,20 @@ def test_run_evaluation_success_returns_scores(mocker):
         eval_embeddings=Mock(spec=HuggingFaceEmbeddings),
     )
 
-    trace_id = "trace_123"
+    trace_id_in = "trace_123"
 
-    scores, evaluated_data = mock_service.run_evaluation("test_request_id", {
+    response, trace_id_out = mock_service.run_evaluation("test_request_id", {
         "test_request_id": {
-            "trace_id": trace_id,
+            "trace_id": trace_id_in,
             "question": "question",
-            "response": "response",
+            "answer": "answer",
             "contexts": ["ctx_1", "ctx_2"],
             "reference": "reference",
         }
     })
     
-    assert scores is mock_scores
-    assert evaluated_data["trace_id"] == trace_id
+    for metric_name, score in response.metrics.model_dump().items():
+        assert metric_name in mock_scores.columns
+        assert score == mock_scores[metric_name].item()
+        
+    assert trace_id_in == trace_id_out

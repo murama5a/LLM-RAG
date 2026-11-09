@@ -1,7 +1,7 @@
 from unittest.mock import Mock
 
 from src.core.dependencies import get_rag_service
-from src.services.rag_service import RagService
+from src.services.rag.service import RagService
 
 
 def test_index_rebuild_rag_service_is_not_ready_returns_503(unit_client):

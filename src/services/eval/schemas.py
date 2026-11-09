@@ -2,10 +2,6 @@ from datetime import datetime
 
 from pydantic import BaseModel
 
-
-class EvalRequest(BaseModel):
-    request_id: str
-
 class EvalMetrics(BaseModel):
     faithfulness: float
     answer_relevancy: float
