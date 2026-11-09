@@ -8,7 +8,8 @@ from src.core.exceptions import (
     NotFoundError, 
     ServiceError,
 )
-from src.rag.evaluation import evaluate_answer
+from src.evaluation.evaluator import evaluate_answer
+
 
 class EvalService:
     def __init__(

@@ -83,7 +83,7 @@ class Settings(BaseSettings):
         )
 
     def get_active_prompt(self) -> ChatPromptTemplate:
-        prompt_path = BASE_DIR / "rag/prompts" / self.active_prompt
+        prompt_path = BASE_DIR / "core" / "prompts" / self.active_prompt
             
         if not prompt_path.exists():
             raise FileNotFoundError(

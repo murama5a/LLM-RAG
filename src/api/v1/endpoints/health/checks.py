@@ -5,10 +5,11 @@ import langfuse
 
 from src.api.v1.endpoints.health.schemas import ServiceCheck, ServiceStatus
 from src.core.settings import settings 
-from src.llm.client import get_ollama_model_info
+from src.models.llm_client import get_ollama_model_info
 from src.rag.ingestion import get_sources
-from src.services.rag_service import RagService
 from src.services.eval_service import EvalService
+from src.services.rag_service import RagService
+
 
 def compute_overall_status(
     services: dict[str, ServiceCheck],

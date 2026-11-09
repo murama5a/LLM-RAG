@@ -5,7 +5,7 @@ from langchain_core.documents import Document
 from langchain_ollama import ChatOllama
 
 from src.core.exceptions import ServiceError
-from src.llm.generator import (
+from src.models.generator import (
     generate_answer, 
     set_active_prompt, 
     stream_answer,

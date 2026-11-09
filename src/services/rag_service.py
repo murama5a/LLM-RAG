@@ -8,8 +8,8 @@ from sentence_transformers import CrossEncoder
 
 from src.core.exceptions import BadRequestError, ServiceError
 from src.core.settings import settings
-from src.rag.testset import get_or_generate_reference_map
-from src.llm.generator import generate_answer
+from src.evaluation.testset import get_or_generate_reference_map
+from src.models.generator import generate_answer
 from src.rag.ingestion import chunk_recursively, get_sources, parse_sources 
 from src.rag.reranking import rerank_chunks
 from src.rag.retrieval import retrieve_top_k_results

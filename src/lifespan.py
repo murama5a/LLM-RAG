@@ -7,10 +7,10 @@ from langfuse import Langfuse
 
 from src.core.exceptions import ServiceError
 from src.core.settings import settings
-from src.llm.client import create_eval_llm, create_gen_llm
-from src.rag.embeddings import get_eval_embeddings, get_gen_embeddings
-from src.rag.testset import get_or_generate_reference_map
-from src.rag.reranking import get_reranker
+from src.evaluation.testset import get_or_generate_reference_map
+from src.models.embeddings import get_eval_embeddings, get_gen_embeddings
+from src.models.llm_client import create_eval_llm, create_gen_llm
+from src.models.reranker import get_reranker
 from src.services.rag_service import RagService
 from src.services.eval_service import EvalService
 

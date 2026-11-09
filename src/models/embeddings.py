@@ -4,8 +4,8 @@ from typing import Optional
 from langchain_huggingface import HuggingFaceEmbeddings
 from langchain_ollama import OllamaEmbeddings
 
-from src.llm.client import is_model_available
 from src.core.settings import settings
+from src.models.llm_client import is_model_available
 
 logger = logging.getLogger(__name__)
 
