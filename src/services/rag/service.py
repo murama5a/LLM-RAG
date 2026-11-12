@@ -1,5 +1,4 @@
 from pathlib import Path
-from typing import Optional
 
 from langchain_community.vectorstores import FAISS
 from langchain_core.documents import Document
@@ -7,6 +6,7 @@ from langchain_ollama import ChatOllama, OllamaEmbeddings
 from sentence_transformers import CrossEncoder
 
 from src.core.exceptions import BadRequestError, ServiceError
+from src.core.paths import paths
 from src.core.settings import settings
 from src.evaluation.testset import get_or_generate_reference_map
 from src.models.generator import generate_answer
@@ -24,7 +24,7 @@ class RagService:
         gen_llm: ChatOllama,
         gen_embeddings: OllamaEmbeddings,
     ):
-        self._index: Optional[FAISS] = None
+        self._index: FAISS | None = None
         self._chunks: list[Document] = []
         self.reranker = reranker
         self.gen_llm = gen_llm
@@ -32,7 +32,7 @@ class RagService:
         self.reference_map: dict[str, str] = {}
 
     @property
-    def index(self) -> Optional[FAISS]:
+    def index(self) -> FAISS | None:
         return self._index
 
     @property
@@ -42,12 +42,13 @@ class RagService:
     def prepare_index(self,force_rebuild: bool = False):
         if not force_rebuild and index_exists():
             index = FAISS.load_local(
-                str(settings.vectorstore_dir), 
-                self.gen_embeddings, 
+                folder_path=str(paths.service.vectorstore), 
+                embeddings=self.gen_embeddings, 
                 allow_dangerous_deserialization=True,
             )
         else:
-            sources = get_sources(settings.data_dir)
+            sources = get_sources(path=paths.data.sources)
+
             if len(sources) == 0:
                 raise BadRequestError(
                     detail="An error occured while trying to build index: "\
@@ -55,20 +56,27 @@ class RagService:
                     code="NO_SOURCES_FOUND",
                 )
 
-            pages = parse_sources(sources);
-            chunks = chunk_recursively(pages)
+            pages = parse_sources(sources=sources);
+            chunks = chunk_recursively(
+                pages=pages,
+                chunk_size=settings.chunking.chunk_size,
+                chunk_overlap=settings.chunking.chunk_overlap,
+            )
             
-            index = build_index(chunks, self.gen_embeddings)
+            index = build_index(
+                chunks=chunks, 
+                embeddings=self.gen_embeddings
+            )
 
         self._index = index
-        self._chunks = get_index_chunks(index)
+        self._chunks = get_index_chunks(index=index)
 
     def rebuild_index(
         self,
         force_rebuild: bool = False,
     ):
         try:
-            self.prepare_index(force_rebuild)
+            self.prepare_index(force_rebuild=force_rebuild)
         except ServiceError:
             raise 
         except ConnectionError:
@@ -80,9 +88,9 @@ class RagService:
 
         if not self.reference_map:
             reference_map = get_or_generate_reference_map(
-                self.gen_llm,
-                self.gen_embeddings,
-                self._chunks,
+                generator_llm=self.gen_llm,
+                generator_embeddings=self.gen_embeddings,
+                chunks=self._chunks,
             )
 
             self.reference_map = reference_map
@@ -90,8 +98,9 @@ class RagService:
     def run(
         self,
         question: str,
-        top_k_retrieve: int = 50, 
-        top_k_final: int = 5,
+        top_k_retrieve: int, 
+        top_k_final: int,
+        prompt: str | None = None,
     ) -> tuple[QueryResponse, list[str]]:
         if self._index is None:
             raise ServiceError(
@@ -102,22 +111,25 @@ class RagService:
             )
 
         top_k_results = retrieve_top_k_results(
-            self._index, 
-            question, 
-            top_k_retrieve,
+            index=self._index, 
+            query=question, 
+            k=top_k_retrieve,
         )
 
         sorted_results = rerank_chunks(
-            self.reranker,
-            question, 
-            top_k_results, 
-            top_k_final,
+            reranker=self.reranker,
+            query=question, 
+            chunks=top_k_results, 
+            top_k_final=top_k_final,
         )
+
+        active_prompt = prompt or settings.active_prompt
         
         response = generate_answer(
-            self.gen_llm, 
-            question, 
-            sorted_results,
+            llm=self.gen_llm, 
+            query=question,
+            reranked_docs=sorted_results,
+            prompt=active_prompt, 
         )
 
         sources = [
@@ -133,7 +145,7 @@ class RagService:
         ]
 
         query_response = QueryResponse(
-            request_id=str(response.id)[8:],
+            request_id=response.id,
             answer=response.content,
             sources=sources,
         )

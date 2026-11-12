@@ -1,4 +1,4 @@
-gen:
+generation:
   model: qwen3:8b
   temperature: 0.1
   top_p: 0.8
@@ -6,12 +6,20 @@ gen:
   keep_alive: 0
   embedding_model: nomic-embed-text
 
-eval:
+evaluation:
   model: qwen2.5:14b
   temperature: 0.0
   num_ctx: 8192
   keep_alive: 0
   embedding_model: BAAI/bge-m3
 
-rerank:
+reranking:
   model: cross-encoder/ms-marco-MiniLM-L-6-v2
+  top_k_final: 5
+
+retrieval:
+  top_k_retrieve: 50
+
+chunking:
+  chunk_size: 1000
+  chunk_overlap: 200

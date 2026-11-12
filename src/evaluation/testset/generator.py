@@ -1,6 +1,6 @@
 import logging
 from pathlib import Path
-from typing import Any, cast, Optional
+from typing import Any, cast
 
 import pandas
 from langchain_core.documents import Document
@@ -10,12 +10,13 @@ from ragas.embeddings import LangchainEmbeddingsWrapper
 from ragas.llms import LangchainLLMWrapper
 from ragas.testset import TestsetGenerator, Testset
 
+from src.core.paths import paths
+from src.core.settings import settings
+
 logger = logging.getLogger(__name__)
 
 
-def load_existing_testset(
-    path: str | Path = "testset.csv",
-) -> Optional[DataFrame]:
+def load_existing_testset(path: str | Path) -> DataFrame | None:
     testset = None
     
     if Path(path).exists():
@@ -28,8 +29,8 @@ def generate_testset(
     generator_llm: ChatOllama, 
     generator_embeddings: OllamaEmbeddings, 
     chunks: list[Document],
-    path: str | Path = "testset.csv",
-) -> Optional[DataFrame]:
+    path: str | Path,
+) -> DataFrame | None:
     if not chunks:
         logger.warning("No chunks available, skipping testset generation")
         return None
@@ -45,7 +46,7 @@ def generate_testset(
         
     testset = cast(
         Testset, 
-        generator.generate_with_chunks(chunks, testset_size=10)
+        generator.generate_with_chunks(chunks=chunks, testset_size=10)
     )
 
     df = testset.to_pandas()
@@ -57,17 +58,19 @@ def get_or_generate_reference_map(
     generator_llm: ChatOllama, 
     generator_embeddings: OllamaEmbeddings, 
     chunks: list[Document],
-    path: str | Path = "testset.csv",
+    path: str = settings.active_testset,
 ) -> dict[Any, Any]:
-    testset = load_existing_testset(path)
+    testset_path = paths.data.test_data / path
+    
+    testset = load_existing_testset(path=testset_path)
     
     if testset is None:
         try:    
             testset = generate_testset(
-                generator_llm,
-                generator_embeddings,
-                chunks,
-                path
+                generator_llm=generator_llm,
+                generator_embeddings=generator_embeddings,
+                chunks=chunks,
+                path=testset_path,
             )
         except ConnectionError as error:
             logger.warning("Failed to generate testset: %s", str(error))

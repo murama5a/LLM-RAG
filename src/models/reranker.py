@@ -1,5 +1,4 @@
 import logging
-from typing import Optional
 
 from sentence_transformers import CrossEncoder
 
@@ -8,10 +7,10 @@ from src.core.settings import settings
 logger = logging.getLogger(__name__)
 
 
-def get_reranker() -> Optional[CrossEncoder]:
+def get_reranker() -> CrossEncoder | None:
     try:
         return CrossEncoder(
-            model_name_or_path=settings.rerank.model,
+            model_name_or_path=settings.reranking.model,
             token=settings.hf_token.get_secret_value(),
         )
     except Exception as e:

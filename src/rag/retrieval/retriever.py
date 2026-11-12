@@ -13,7 +13,7 @@ from langfuse import observe, get_client
 def retrieve_top_k_results(
     index: FAISS, 
     query: str,
-    k: int = 50,
+    k: int,
 ) -> list[Document]:
     observer = get_client()
     observer.update_current_span(input=query)

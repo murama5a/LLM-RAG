@@ -4,18 +4,20 @@ from unittest.mock import Mock
 from langchain_core.documents import Document
 from langchain_ollama import ChatOllama
 
+from src.core.settings import settings
 from src.core.exceptions import ServiceError
 from src.models.generator import (
     generate_answer, 
-    set_active_prompt, 
+    prepare_messages, 
     stream_answer,
 )
 
 
-def test_set_active_prompt_returns_prompt_with_context_and_query():
-    result = set_active_prompt(
-        "test_question", 
-        [Document(page_content="test_context")],
+def test_prepare_messages_returns_messages_with_context_and_query():
+    result = prepare_messages(
+        query="test_question",
+        prompt=settings.active_prompt, 
+        reranked_docs=[Document(page_content="test_context")],
     )
 
     assert len(result) > 0
@@ -31,9 +33,10 @@ def test_generate_answer_connection_error_raises_service_error():
 
     with pytest.raises(ServiceError) as error:
         generate_answer(
-            mock_llm, 
-            "question", 
-            [Document(page_content="context")],
+            llm=mock_llm, 
+            query="question", 
+            reranked_docs=[Document(page_content="context")],
+            prompt=settings.active_prompt,
         )
 
     assert error.value.status_code == 503
@@ -48,9 +51,10 @@ def test_stream_answer_connection_error_raises_service_error():
 
     with pytest.raises(ServiceError) as error:
         list(stream_answer(
-            mock_llm, 
-            "question", 
-            [Document(page_content="context")],
+            llm=mock_llm, 
+            query="question", 
+            reranked_docs=[Document(page_content="context")],
+            prompt=settings.active_prompt,
         ))
 
     assert error.value.status_code == 503

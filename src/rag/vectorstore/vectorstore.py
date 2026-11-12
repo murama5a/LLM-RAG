@@ -2,21 +2,23 @@ from langchain_community.vectorstores import FAISS
 from langchain_core.documents import Document
 from langchain_ollama import OllamaEmbeddings
 
-from src.core.settings import settings
-
-INDEX_FILE = settings.vectorstore_dir / "index.faiss"
-PKL_FILE = settings.vectorstore_dir / "index.pkl"
-
+from src.core.paths import paths
 
 def index_exists() -> bool:
-    return INDEX_FILE.exists() and PKL_FILE.exists()
+    return (
+        paths.service.index_file.exists() 
+        and paths.service.pkl_file.exists()
+    )
 
 def build_index(
     chunks: list[Document],
     embeddings: OllamaEmbeddings,
 ) -> FAISS:
-    index = FAISS.from_documents(chunks, embeddings)
-    index.save_local(str(settings.vectorstore_dir))
+    index = FAISS.from_documents(
+        documents=chunks, 
+        embedding=embeddings
+    )
+    index.save_local(folder_path=str(paths.service.vectorstore))
 
     return index
 

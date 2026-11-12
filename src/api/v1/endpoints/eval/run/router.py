@@ -5,8 +5,8 @@ from src.api.v1.dto.error import ErrorResponse
 from src.api.v1.dto.eval import EvalRequest
 from src.core.dependencies import get_eval_buffer, get_eval_service
 from src.core.exceptions import ServiceError
-from src.services.eval.service import EvalService
-from src.services.eval.schemas import EvalResponse
+from src.services.eval.run.schemas import EvalResponse
+from src.services.eval.run.service import EvalService
 
 router = APIRouter(prefix="/eval", tags=["eval"])
 
@@ -34,8 +34,9 @@ def run_eval(
     observer = get_client()
 
     response, trace_id = eval_service.run_evaluation(
-        body.request_id, 
-        eval_buffer
+        request_id=body.request_id,
+        metrics=body.metrics, 
+        eval_buffer=eval_buffer,
     )
 
     for metric_name, score in response.metrics.model_dump().items():

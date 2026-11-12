@@ -11,8 +11,9 @@ from src.evaluation.testset import get_or_generate_reference_map
 from src.models.embeddings import get_eval_embeddings, get_gen_embeddings
 from src.models.llm_client import create_eval_llm, create_gen_llm
 from src.models.reranker import get_reranker
+from src.services.eval.experiment.service import ExperimentService 
+from src.services.eval.run.service import EvalService
 from src.services.rag.service import RagService
-from src.services.eval.service import EvalService
 
 logging.basicConfig(
     level=logging.INFO,
@@ -44,6 +45,7 @@ async def lifespan(app: FastAPI) -> AsyncGenerator[None, None]:
 
     app.state.rag_service = None
     app.state.eval_service = None
+    app.state.experiment_service = None
     
     app.state.eval_buffer = None
 
@@ -56,14 +58,19 @@ async def lifespan(app: FastAPI) -> AsyncGenerator[None, None]:
         logger.error("Failed to initialize core dependencies")
     else:
         app.state.rag_service = RagService(
-            reranker,
-            gen_llm,
-            gen_embeddings,
+            reranker=reranker,
+            gen_llm=gen_llm,
+            gen_embeddings=gen_embeddings,
         )
 
         app.state.eval_service = EvalService(
-            eval_llm,
-            eval_embeddings, 
+            eval_llm=eval_llm,
+            eval_embeddings=eval_embeddings, 
+        )
+
+        app.state.experiment_service = ExperimentService(
+            rag_service=app.state.rag_service,
+            eval_service=app.state.eval_service,
         )
 
         app.state.eval_buffer = {}
@@ -77,9 +84,9 @@ async def lifespan(app: FastAPI) -> AsyncGenerator[None, None]:
 
         try:
             app.state.rag_service.reference_map = get_or_generate_reference_map(
-                app.state.rag_service.gen_llm,
-                app.state.rag_service.gen_embeddings,
-                app.state.rag_service.chunks,
+                generator_llm=app.state.rag_service.gen_llm,
+                generator_embeddings=app.state.rag_service.gen_embeddings,
+                chunks=app.state.rag_service.chunks,
             )
         except Exception as e:
             logger.error("Failed to initialize reference map: %s", e)

@@ -9,8 +9,8 @@ logger = logging.getLogger(__name__)
 
 def chunk_recursively(
     pages: list[Document], 
-    chunk_size: int=1000, 
-    chunk_overlap: int=200,
+    chunk_size: int, 
+    chunk_overlap: int,
 ) -> list[Document]:
     splitter = RecursiveCharacterTextSplitter(
         chunk_size=chunk_size,

@@ -10,7 +10,7 @@ def rerank_chunks(
     reranker: CrossEncoder,
     query: str, 
     chunks: list[Document], 
-    top_k: int = 5,
+    top_k_final: int,
 ) -> list[Document]:
     pairs = [(query, chunk.page_content) for chunk in chunks]
     
@@ -29,4 +29,4 @@ def rerank_chunks(
         reverse=True,
     )
     
-    return [chunk for chunk, _ in ranked_chunks[:top_k]]
+    return [chunk for chunk, _ in ranked_chunks[:top_k_final]]

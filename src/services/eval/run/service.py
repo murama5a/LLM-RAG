@@ -11,7 +11,7 @@ from src.core.exceptions import (
 )
 from src.core.settings import settings
 from src.evaluation.evaluator import evaluate_answer
-from src.services.eval.schemas import EvalMetrics, EvalResponse
+from src.services.eval.run.schemas import EvalMetrics, EvalResponse
 
 
 class EvalService:
@@ -26,6 +26,7 @@ class EvalService:
     def run_evaluation(
         self,
         request_id: str,
+        metrics: list[str] | None,
         eval_buffer: dict[str, dict],
     ) -> tuple[EvalResponse, str]:
         evaluated_data = (
@@ -38,8 +39,6 @@ class EvalService:
                 code="REQUEST_ID_NOT_FOUND",
             )
         else:
-            eval_data: list[SingleTurnSample] = []
-        
             if not evaluated_data["reference"]:
                 raise BadRequestError(
                     detail="No reference exists in the current testset, " \
@@ -54,18 +53,19 @@ class EvalService:
                     code="TRACE_ID_MISSING",
                 )
         
-            eval_data.append(SingleTurnSample(
+            eval_data = SingleTurnSample(
                 user_input=evaluated_data["question"],
                 response=evaluated_data["answer"],
                 retrieved_contexts=evaluated_data["contexts"],
                 reference=evaluated_data["reference"],
-            ))
+            )
 
             try:
                 scores = evaluate_answer(
-                    self.eval_llm, 
-                    self.eval_embeddings, 
-                    eval_data
+                    evaluator_llm=self.eval_llm, 
+                    evaluator_embeddings=self.eval_embeddings,
+                    required_metrics=metrics, 
+                    eval_data=eval_data
                 )
             except ConnectionError:
                 raise ServiceError(
@@ -77,7 +77,7 @@ class EvalService:
 
             response = EvalResponse(
                 request_id=request_id,
-                judge_model=settings.eval.model,
+                judge_model=settings.evaluation.model,
                 evaluated_at=(
                     datetime
                     .now(timezone.utc)
@@ -85,11 +85,11 @@ class EvalService:
                     .replace("+00:00", "Z")
                 ),
                 metrics=EvalMetrics(
-                    faithfulness=scores["faithfulness"].item(),
-                    answer_relevancy=scores["answer_relevancy"].item(),
+                    faithfulness=scores.get("faithfulness"),
+                    answer_relevancy=scores.get("answer_relevancy"),
                     llm_context_precision_with_reference=
-                        scores["llm_context_precision_with_reference"].item(),
-                    context_recall=scores["context_recall"].item(),
+                        scores.get("llm_context_precision_with_reference"),
+                    context_recall=scores.get("context_recall"),
                 )
             )
 

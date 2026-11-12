@@ -3,6 +3,7 @@ from langfuse import get_client, observe
 
 from src.api.v1.dto.query import QueryRequest
 from src.api.v1.dto.error import ErrorResponse
+from src.core.settings import settings
 from src.core.dependencies import get_eval_buffer, get_rag_service
 from src.core.exceptions import ServiceError
 from src.services.rag.schemas import QueryResponse
@@ -15,6 +16,7 @@ router = APIRouter(tags=["query"])
     "/query", 
     responses={
         200: {"model": QueryResponse},
+        404: {"model": QueryResponse},
         503: {"model": ErrorResponse},
     }
 )
@@ -33,8 +35,13 @@ def query(
     
     observer = get_client()
     observer.update_current_span(input=body.question)
-    
-    response, contexts = rag_service.run(body.question)
+
+    response, contexts = rag_service.run(
+        question=body.question,
+        top_k_final=settings.reranking.top_k_final,
+        top_k_retrieve=settings.retrieval.top_k_retrieve,
+        prompt=body.prompt,
+    )
 
     eval_buffer[response.request_id] = {
         "trace_id": observer.get_current_trace_id(),

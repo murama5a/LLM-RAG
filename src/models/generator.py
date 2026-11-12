@@ -1,42 +1,67 @@
+import yaml
 from collections.abc import Iterator
 from functools import lru_cache
 
 from langchain_core.documents import Document
 from langchain_core.messages import AIMessage, BaseMessage
+from langchain_core.prompts import ChatPromptTemplate
 from langchain_ollama import ChatOllama
 from langfuse.langchain import CallbackHandler
 
-from src.core.exceptions import ServiceError
-from src.core.settings import settings
+from src.core.exceptions import ServiceError, NotFoundError
+from src.core.paths import paths
 
 
 @lru_cache(maxsize=1)
 def _get_handler() -> CallbackHandler:
     return CallbackHandler()
 
-def set_active_prompt(
-    query: str, 
+def get_prompt(prompt: str) -> ChatPromptTemplate:
+    prompt_path = paths.data.prompts / prompt
+            
+    if not prompt_path.exists():
+        raise NotFoundError(
+            detail=f"Prompt not found: {prompt}",
+            code="PROMPT_NOT_FOUND",
+        )
+    
+    with open(prompt_path, "r", encoding="utf-8") as f:
+        prompts = yaml.safe_load(f)
+    
+    return ChatPromptTemplate.from_messages(messages=[
+        (msg["role"], msg["content"]) 
+        for msg in prompts["messages"]
+    ])
+
+def prepare_messages(
+    query: str,
+    prompt: str, 
     reranked_docs: list[Document],
 ) -> list[BaseMessage]:
     context = "\n---\n".join(
         doc.page_content for doc in reranked_docs
     )
         
-    return settings.get_active_prompt().format_messages(
+    return get_prompt(prompt=prompt).format_messages(
         context=context, 
         question=query,
     )
 
 def generate_answer(
     llm: ChatOllama, 
-    query: str, 
+    query: str,
     reranked_docs: list[Document],
+    prompt: str
 ) -> AIMessage:
-    messages = set_active_prompt(query, reranked_docs)
+    messages = prepare_messages(
+        query=query, 
+        prompt=prompt, 
+        reranked_docs=reranked_docs
+    )
 
     try:
         return llm.invoke(
-            messages,
+            input=messages,
             config={
                 "callbacks": [_get_handler()]
             },
@@ -53,11 +78,16 @@ def stream_answer(
     llm: ChatOllama,
     query: str,
     reranked_docs: list[Document],
+    prompt: str
 ) -> Iterator[str]:
-    messages = set_active_prompt(query, reranked_docs)
+    messages = prepare_messages(
+        query=query, 
+        prompt=prompt, 
+        reranked_docs=reranked_docs
+    )
 
     try:
-        for chunk in llm.stream(messages):
+        for chunk in llm.stream(input=messages):
             if isinstance(chunk.content, str) and chunk.content:
                 yield chunk.content
     except ConnectionError:

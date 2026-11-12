@@ -1,23 +1,58 @@
-from typing import cast
+import logging
 
 from langchain_huggingface import HuggingFaceEmbeddings
 from langchain_ollama import ChatOllama
 from langfuse import get_client, observe
-from pandas import DataFrame
-from ragas import (
-    evaluate,
-    EvaluationDataset,
-    RunConfig,
-    SingleTurnSample,
-)
-from ragas.evaluation import EvaluationResult
+from ragas import RunConfig,SingleTurnSample
+from ragas.embeddings import LangchainEmbeddingsWrapper
+from ragas.llms import LangchainLLMWrapper
 from ragas.metrics import (
     Faithfulness,
     LLMContextPrecisionWithReference,
     LLMContextRecall,
     ResponseRelevancy,
 )
+from ragas.metrics.base import MetricWithEmbeddings, MetricWithLLM
 
+from src.core.exceptions import BadRequestError
+
+logger = logging.getLogger(__name__)
+
+RAGAS_METRICS = {
+    "faithfulness": Faithfulness(),
+    "llm_context_precision_with_reference": (
+        LLMContextPrecisionWithReference()
+    ),
+    "llm_context_recall": LLMContextRecall(), 
+    "response_relevancy": ResponseRelevancy(),
+}
+
+def get_metrics(
+    eval_llm: ChatOllama, 
+    eval_embeddings: HuggingFaceEmbeddings,
+    requested_metrics: list[str] | None = None,
+) -> list:
+    if requested_metrics is not None:
+        unknown = set(requested_metrics) - set(RAGAS_METRICS)
+    
+        if unknown:
+            raise BadRequestError(
+                detail=f"Metrics not recognized: {unknown}",
+                code="METRICS_NOT_RECOGNIZED",
+            )
+            
+        metrics = [RAGAS_METRICS[k] for k in set(requested_metrics)]
+    else:
+        metrics = list(RAGAS_METRICS.values())
+
+    for metric in metrics:
+        if isinstance(metric, MetricWithLLM):
+            metric.llm = LangchainLLMWrapper(eval_llm)
+        if isinstance(metric, MetricWithEmbeddings):
+            metric.embeddings = LangchainEmbeddingsWrapper(eval_embeddings)
+        metric.init(RunConfig())
+
+    return metrics
 
 @observe(
     as_type="evaluator", 
@@ -26,54 +61,47 @@ from ragas.metrics import (
 )
 def evaluate_answer(
     evaluator_llm: ChatOllama, 
-    evaluator_embeddings: HuggingFaceEmbeddings, 
-    eval_data: list[SingleTurnSample],
-) -> DataFrame:
-    input_data = [
-        {
-            "judge": evaluator_llm.model,
-            "embeddings": evaluator_embeddings.model_name,
-            "question": data.user_input,
-            "answer": data.response,
-            "reference": data.reference,
-        }
-        for data in eval_data
-    ]
+    evaluator_embeddings: HuggingFaceEmbeddings,
+    required_metrics: list[str] | None, 
+    eval_data: SingleTurnSample,
+) -> dict[str, str]:
+    input_data = {
+        "judge": evaluator_llm.model,
+        "embeddings": evaluator_embeddings.model_name,
+        "question": eval_data.user_input,
+        "answer": eval_data.response,
+        "reference": eval_data.reference,
+    }
     
     observer = get_client()
     observer.update_current_span(input=input_data)
     
-    dataset = EvaluationDataset(samples=list(eval_data))
-
-    metrics = [
-        Faithfulness(llm=evaluator_llm),
-        ResponseRelevancy(
-            llm=evaluator_llm, 
-            embeddings=evaluator_embeddings,
-        ),
-        LLMContextPrecisionWithReference(llm=evaluator_llm),
-        LLMContextRecall(llm=evaluator_llm),
-    ]
-
-    result = evaluate(
-        dataset=dataset,
-        metrics=metrics,
-        run_config=RunConfig(
-            timeout=600,
-            max_workers=2,
-        ),
+    metrics = get_metrics(
+        evaluator_llm, 
+        evaluator_embeddings, 
+        required_metrics,
     )
 
-    scores = cast(EvaluationResult, result).to_pandas()
-    scores.to_csv("ragas_report.csv", index=False)
+    scores = {}
 
-    observer.update_current_span(output={
-        "faithfulness": scores["faithfulness"].item(),
-        "answer_relevancy": scores["answer_relevancy"].item(),
-        "llm_context_precision_with_reference": scores[
-            "llm_context_precision_with_reference"
-        ].item(),
-        "context_recall": scores["context_recall"].item(),
-    })
+    for metric in metrics:
+        metric_name = metric.name
+
+        logger.info("[%s] starting evaluation", metric_name)
+
+        try:
+            score = metric.single_turn_score(eval_data)
+            logger.info("[%s] evaluation complete", metric_name)
+        except Exception as e:
+            logger.warning(
+                "[%s] an error occured during evaluation: %s", 
+                metric_name,
+                e
+            )
+            continue 
+        
+        scores[metric_name] = score
+        
+    observer.update_current_span(output=scores)
 
     return scores

@@ -1,5 +1,5 @@
 import logging
-from typing import Any, Optional
+from typing import Any
 
 import ollama
 from langchain_ollama import ChatOllama
@@ -29,8 +29,8 @@ def is_model_available(model_name: str):
         logger.error("%s: %s", model_name, e)
         return False
 
-def get_ollama_model_info(model_name: str) -> Optional[dict[str, Any]]:
-    response = ollama.show(model_name)
+def get_ollama_model_info(model_name: str) -> dict[str, Any] | None:
+    response = ollama.show(model=model_name)
 
     if response.details is None:
         logger.warning(
@@ -41,30 +41,30 @@ def get_ollama_model_info(model_name: str) -> Optional[dict[str, Any]]:
     else:
         return response.details.model_dump()
 
-def create_gen_llm() -> Optional[ChatOllama]:
-    model = settings.gen.model
+def create_gen_llm() -> ChatOllama | None:
+    model = settings.generation.model
     
     if is_model_available(model):
         return ChatOllama(
             model=model,
-            temperature=settings.gen.temperature,
-            top_p=settings.gen.top_p,
-            top_k=settings.gen.top_k,
-            keep_alive=settings.gen.keep_alive,
+            temperature=settings.generation.temperature,
+            top_p=settings.generation.top_p,
+            top_k=settings.generation.top_k,
+            keep_alive=settings.generation.keep_alive,
             base_url=settings.ollama_base_url,
         )
     else:
         return None
 
-def create_eval_llm() -> Optional[ChatOllama]:
-    model = settings.eval.model
+def create_eval_llm() -> ChatOllama | None:
+    model = settings.evaluation.model
         
     if is_model_available(model):
         return ChatOllama(
-            model=settings.eval.model, 
-            temperature=settings.eval.temperature, 
-            num_ctx=settings.eval.num_ctx, 
-            keep_alive=settings.eval.keep_alive,
+            model=settings.evaluation.model, 
+            temperature=settings.evaluation.temperature, 
+            num_ctx=settings.evaluation.num_ctx, 
+            keep_alive=settings.evaluation.keep_alive,
             base_url=settings.ollama_base_url,
         )
     else:

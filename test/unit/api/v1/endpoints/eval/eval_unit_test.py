@@ -2,25 +2,24 @@ from unittest.mock import Mock
 
 from langchain_huggingface import HuggingFaceEmbeddings
 from langchain_ollama import ChatOllama
-from pandas import DataFrame
 
 from src.core.dependencies import (
     get_eval_buffer,
     get_eval_service, 
 )
-from src.services.eval.service import EvalService
+from src.services.eval.run.service import EvalService
 
 
 def test_eval_run_returns_200(unit_client, mocker):   
-    mock_scores = DataFrame({
-        "faithfulness": [0.9],
-        "answer_relevancy": [0.8],
-        "llm_context_precision_with_reference": [0.7],
-        "context_recall": [1.0],
-    })
+    mock_scores = {
+        "faithfulness": 0.9,
+        "answer_relevancy": 0.8,
+        "llm_context_precision_with_reference": 0.7,
+        "context_recall": 1.0,
+    }
     
     mocker.patch(
-        "src.services.eval.service.evaluate_answer", 
+        "src.services.eval.run.service.evaluate_answer", 
         return_value=mock_scores
     )
 
@@ -44,7 +43,7 @@ def test_eval_run_returns_200(unit_client, mocker):
     }
     
     response = unit_client.post(
-        "/api/v1/eval/run",
+        url="/api/v1/eval/run",
         json={"request_id": "test_request_id"},
     )
         
@@ -56,12 +55,9 @@ def test_eval_run_returns_200(unit_client, mocker):
     assert response_fields.issubset(data.keys()) 
     assert len(data["metrics"]) > 0
     
-    assert data["metrics"]["faithfulness"] == 0.9
-    assert data["metrics"]["answer_relevancy"] == 0.8
-    assert data["metrics"][
-        "llm_context_precision_with_reference"
-    ] == 0.7
-    assert data["metrics"]["context_recall"] == 1.0
+    for metric_name, score in data["metrics"].items():
+        assert metric_name in mock_scores.keys()
+        assert score == mock_scores[metric_name]
 
 def test_eval_run_eval_service_is_not_ready_returns_503(unit_client):
     unit_client.app.dependency_overrides[
@@ -69,7 +65,7 @@ def test_eval_run_eval_service_is_not_ready_returns_503(unit_client):
     ] = lambda: None
 
     response = unit_client.post(
-        "/api/v1/eval/run",
+        url="/api/v1/eval/run",
         json={"request_id": "test_request_id"},
     )
 

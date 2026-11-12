@@ -6,7 +6,7 @@ from langchain_ollama import ChatOllama, OllamaEmbeddings
 
 from src.api.v1.dto.health import ServiceStatus
 from src.core.settings import settings
-from src.services.eval.service import EvalService
+from src.services.eval.run.service import EvalService
 from src.services.rag.service import RagService
 
 
@@ -38,7 +38,7 @@ from test.unit.api.v1.endpoints.health.test_data import (
     ids=IDS_OVERALL_STATUS,
 )
 def test_compute_overall_status(services, expected_status):
-    assert compute_overall_status(services) == expected_status
+    assert compute_overall_status(services=services) == expected_status
 
 @pytest.mark.parametrize(
     "service, expected_status", 
@@ -49,10 +49,10 @@ def test_compute_overall_status(services, expected_status):
     ids=["service_is_ready", "service_is_not_ready"]
 )
 def test_check_rag_service(service, expected_status):
-    assert check_rag_service(service).status == expected_status
+    assert check_rag_service(service=service).status == expected_status
 
 def test_check_vectorstore_service_is_not_ready_returns_unhealthy():
-    assert check_vectorstore(None).status == ServiceStatus.FAIL
+    assert check_vectorstore(rag_service=None).status == ServiceStatus.FAIL
 
 @pytest.mark.parametrize(
     "sources, expected_status, expected_description", 
@@ -73,7 +73,7 @@ def test_check_vectorstore_index_is_not_loaded(
         return_value = sources,
     )
 
-    check_result = check_vectorstore(service)
+    check_result = check_vectorstore(rag_service=service)
 
     assert check_result.status == expected_status
     assert check_result.description == expected_description
@@ -97,7 +97,7 @@ def test_check_vectorstore_index_is_loaded(
         return_value = sources,
     )
 
-    check_result = check_vectorstore(service)
+    check_result = check_vectorstore(rag_service=service)
 
     assert check_result.status == expected_status
     assert check_result.description == expected_description
@@ -149,7 +149,7 @@ def test_check_ollama_model(
         return_value = response,
     )
 
-    check_result = check_ollama_model("model")
+    check_result = check_ollama_model(model="model")
 
     assert check_result.status == expected_status
     assert check_result.description == expected_description
@@ -173,10 +173,10 @@ def test_check_generation_llm(
         return_value = response,
     )
 
-    assert check_generation_llm(service).status == expected_status
+    assert check_generation_llm(rag_service=service).status == expected_status
 
     if service is not None:
-        mock.assert_called_once_with(settings.gen.model)
+        mock.assert_called_once_with(settings.generation.model)
 
 @pytest.mark.parametrize(
     "service, response, expected_status", 
@@ -197,10 +197,10 @@ def test_check_generation_embeddings(
         return_value = response,
     )
 
-    assert check_generation_embeddings(service).status == expected_status
+    assert check_generation_embeddings(rag_service=service).status == expected_status
     
     if service is not None:
-        mock.assert_called_once_with(settings.gen.embedding_model)
+        mock.assert_called_once_with(settings.generation.embedding_model)
 
 @pytest.mark.parametrize(
     "service, response, expected_status", 
@@ -221,13 +221,13 @@ def test_check_evaluation_llm(
         return_value = response,
     )
 
-    assert check_evaluation_llm(service).status == expected_status
+    assert check_evaluation_llm(eval_service=service).status == expected_status
  
     if service is not None:
-        mock.assert_called_once_with(settings.eval.model)
+        mock.assert_called_once_with(settings.evaluation.model)
 
 def test_check_eval_embeddings_model_is_not_ready():
-    assert check_evaluation_embeddings(None).status == ServiceStatus.FAIL  
+    assert check_evaluation_embeddings(eval_service=None).status == ServiceStatus.FAIL  
 
 def test_check_eval_embeddings_service_is_ready_model_info_exists():
     device = "cpu"
@@ -238,7 +238,7 @@ def test_check_eval_embeddings_service_is_ready_model_info_exists():
     )
     service.eval_embeddings._client = Mock(device=device)
 
-    check_result = check_evaluation_embeddings(service)
+    check_result = check_evaluation_embeddings(eval_service=service)
 
     assert check_result.status == ServiceStatus.OK
     assert check_result.details["device"] == device
@@ -246,7 +246,7 @@ def test_check_eval_embeddings_service_is_ready_model_info_exists():
 def test_check_eval_embeddings_service_is_ready_model_info_not_exists():
     service = Mock(spec=HuggingFaceEmbeddings)
     
-    check_result = check_evaluation_embeddings(service)
+    check_result = check_evaluation_embeddings(eval_service=service)
 
     assert check_result.status == ServiceStatus.DEGRADED
     assert (
@@ -255,7 +255,7 @@ def test_check_eval_embeddings_service_is_ready_model_info_not_exists():
     )
 
 def test_reranker_service_is_not_ready():
-    assert check_reranker(None).status == ServiceStatus.FAIL
+    assert check_reranker(rag_service=None).status == ServiceStatus.FAIL
 
 def test_reranker_service_is_ready_model_info_exists():
     device = "cpu"
@@ -263,7 +263,7 @@ def test_reranker_service_is_ready_model_info_exists():
     service = Mock(spec=RagService)
     service.reranker = Mock(device = device)
 
-    check_result = check_reranker(service)
+    check_result = check_reranker(rag_service=service)
 
     assert check_result.status == ServiceStatus.OK
     assert check_result.details["device"] == device
@@ -274,7 +274,7 @@ def test_reranker_service_is_ready_model_info_not_exists():
     
     type(service.reranker).device = PropertyMock(side_effect=Exception())
 
-    check_result = check_reranker(service)
+    check_result = check_reranker(rag_service=service)
 
     assert check_result.status == ServiceStatus.DEGRADED
     assert (

@@ -16,7 +16,7 @@ from src.core.dependencies import (
     get_eval_service,
     get_rag_service,
 )
-from src.services.eval.service import EvalService
+from src.services.eval.run.service import EvalService
 from src.services.rag.service import RagService
 
 router = APIRouter(tags=["health"])

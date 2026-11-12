@@ -45,7 +45,7 @@ def test_rebuild_index_ollama_is_unavailable_raises_service_error(mocker):
     )
 
     with pytest.raises(ServiceError) as error:
-        mock_service.rebuild_index(True)
+        mock_service.rebuild_index(force_rebuild=True)
 
     assert error.value.status_code == 503
     assert error.value.detail == (
@@ -62,7 +62,11 @@ def test_run_index_not_exists_raises_service_error():
     mock_service._index = None
 
     with pytest.raises(ServiceError) as error:
-        mock_service.run("question")
+        mock_service.run(
+            question="question",
+            top_k_retrieve=50, 
+            top_k_final=5,
+        )
 
     assert error.value.status_code == 503
     assert error.value.detail == (
@@ -96,6 +100,10 @@ def test_run_ollama_is_unavailable_raises_service_error(mocker):
     mock_service._index = Mock()
 
     with pytest.raises(ServiceError) as error:
-        mock_service.run("question")
+        mock_service.run(
+            question="question",
+            top_k_retrieve=50, 
+            top_k_final=5,
+        )
 
     assert error.value.status_code == 503

@@ -1,5 +1,4 @@
 import logging
-from typing import Optional
 
 from langchain_huggingface import HuggingFaceEmbeddings
 from langchain_ollama import OllamaEmbeddings
@@ -22,8 +21,8 @@ class NomicOllamaEmbeddings(OllamaEmbeddings):
         prefixed_text = f"search_query: {text}"
         return super().embed_query(prefixed_text)
 
-def get_gen_embeddings() -> Optional[NomicOllamaEmbeddings]:
-    model = settings.gen.embedding_model
+def get_gen_embeddings() -> NomicOllamaEmbeddings | None:
+    model = settings.generation.embedding_model
     
     if is_model_available(model):
         return NomicOllamaEmbeddings(
@@ -33,10 +32,10 @@ def get_gen_embeddings() -> Optional[NomicOllamaEmbeddings]:
     else:
         return None
 
-def get_eval_embeddings() -> Optional[HuggingFaceEmbeddings]:
+def get_eval_embeddings() -> HuggingFaceEmbeddings | None:
     try:
         return HuggingFaceEmbeddings(
-            model_name=settings.eval.embedding_model,
+            model_name=settings.evaluation.embedding_model,
             model_kwargs={
                 "token": settings.hf_token.get_secret_value()
             }, 

@@ -1,13 +1,13 @@
 from importlib.metadata import version
-from typing import Optional
 
 import langfuse
 
 from src.api.v1.dto.health import ServiceCheck, ServiceStatus
+from src.core.paths import paths
 from src.core.settings import settings 
 from src.models.llm_client import get_ollama_model_info
 from src.rag.ingestion import get_sources
-from src.services.eval.service import EvalService
+from src.services.eval.run.service import EvalService
 from src.services.rag.service import RagService
 
 
@@ -15,13 +15,15 @@ def compute_overall_status(
     services: dict[str, ServiceCheck],
 ) -> ServiceStatus:
     statuses = {s.status for s in services.values()}
+
     if ServiceStatus.FAIL in statuses:
         return ServiceStatus.FAIL
     if ServiceStatus.DEGRADED in statuses:
         return ServiceStatus.DEGRADED
+    
     return ServiceStatus.OK
 
-def check_rag_service(service: Optional[RagService]):
+def check_rag_service(service: RagService | None):
     check_result = ServiceCheck(
         type="RagService",
         version="1.0.0",
@@ -37,7 +39,7 @@ def check_rag_service(service: Optional[RagService]):
     
     return check_result
 
-def check_vectorstore(rag_service: Optional[RagService]) -> ServiceCheck:
+def check_vectorstore(rag_service: RagService | None) -> ServiceCheck:
     try:
         faiss_version = version("faiss-cpu")
     except Exception:
@@ -46,21 +48,21 @@ def check_vectorstore(rag_service: Optional[RagService]) -> ServiceCheck:
     check_result = ServiceCheck(
         type="FAISS",
         version=faiss_version,
-        status=ServiceStatus.DEFAULT,
+        status=ServiceStatus.FAIL,
     )
 
     if rag_service is None:
-        check_result.status = ServiceStatus.FAIL
         check_result.description = (
             "error: unable to check index state, "
             "rag service is not initialized" 
         )   
     else:
         index = rag_service.index
-        sources_provided = len(get_sources(settings.data_dir))
+        sources_provided = len(
+            get_sources(path=paths.data.sources)
+        )
 
         if index is None:
-            check_result.status = ServiceStatus.FAIL
             check_result.description = (
                 "error: index not loaded, "
                 "sources required to rebuild the index" 
@@ -100,7 +102,7 @@ def check_ollama_model(
     check_result = ServiceCheck(
         type="unknown",
         version="unknown",
-        status=ServiceStatus.DEFAULT,
+        status=ServiceStatus.FAIL,
     )
 
     try:
@@ -118,13 +120,12 @@ def check_ollama_model(
             check_result.details = response
             check_result.status = ServiceStatus.OK
     except Exception as e:
-        check_result.status = ServiceStatus.FAIL
         check_result.description = str(e)
 
     return check_result
 
 def check_generation_llm(
-    rag_service: Optional[RagService],
+    rag_service: RagService | None,
 ) -> ServiceCheck:
     if rag_service is None:
         return ServiceCheck(
@@ -136,10 +137,10 @@ def check_generation_llm(
                 "rag service is not initialized"
             ),
         )
-    return check_ollama_model(settings.gen.model)
+    return check_ollama_model(settings.generation.model)
 
 def check_evaluation_llm(
-    eval_service: Optional[EvalService],
+    eval_service: EvalService | None,
 ) -> ServiceCheck:
     if eval_service is None:
         return ServiceCheck(
@@ -148,10 +149,10 @@ def check_evaluation_llm(
             status=ServiceStatus.FAIL,
             description="error: evaluation LLM is not initialized",
         )
-    return check_ollama_model(settings.eval.model)
+    return check_ollama_model(settings.evaluation.model)
 
 def check_generation_embeddings(
-    rag_service: Optional[RagService],
+    rag_service: RagService | None,
 ) -> ServiceCheck:
     if rag_service is None:
         return ServiceCheck(
@@ -160,19 +161,18 @@ def check_generation_embeddings(
             status=ServiceStatus.FAIL,
             description="error: generation embeddings are not initialized",
         )
-    return check_ollama_model(settings.gen.embedding_model)
+    return check_ollama_model(settings.generation.embedding_model)
 
 def check_evaluation_embeddings(
-    eval_service: Optional[EvalService],
+    eval_service: EvalService | None,
 ) -> ServiceCheck:
     check_result = ServiceCheck(
         type="unknown",
-        version=settings.eval.embedding_model,
-        status=ServiceStatus.DEFAULT,
+        version=settings.evaluation.embedding_model,
+        status=ServiceStatus.FAIL,
     )
 
     if eval_service is None:
-        check_result.status = ServiceStatus.FAIL
         check_result.description = (
             "error: evaluation embeddings are not initialized"
         )
@@ -196,18 +196,17 @@ def check_evaluation_embeddings(
 
     return check_result
 
-def check_reranker(rag_service: Optional[RagService]) -> ServiceCheck:
+def check_reranker(rag_service: RagService | None) -> ServiceCheck:
     check_result = ServiceCheck(
         type="unknown",
         version="unknown",
-        status=ServiceStatus.DEFAULT,
+        status=ServiceStatus.FAIL,
     )
 
     if rag_service is None:
-        check_result.status = ServiceStatus.FAIL
         check_result.description = "error: rag service is not initialized"
     else:
-        check_result.version = settings.rerank.model
+        check_result.version = settings.reranking.model
 
         model = rag_service.reranker
 

@@ -17,10 +17,10 @@ LOADERS = {
 logger = logging.getLogger(__name__)
 
 
-def get_sources(data_dir: Path) -> list[tuple]:
+def get_sources(path: Path) -> list[tuple]:
     sources = []
     
-    for file_path in data_dir.rglob("*"):
+    for file_path in path.rglob("*"):
         if not file_path.is_file():
             continue
             
