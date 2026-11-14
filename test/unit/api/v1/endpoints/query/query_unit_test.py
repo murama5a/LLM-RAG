@@ -1,5 +1,9 @@
 from unittest.mock import Mock
 
+from langchain_core.documents import Document
+from langchain_ollama import ChatOllama, OllamaEmbeddings
+from sentence_transformers import CrossEncoder
+
 from src.core.dependencies import get_rag_service
 from src.services.rag.schemas import QueryResponse, Source
 from src.services.rag.service import RagService
@@ -11,7 +15,7 @@ def test_query_rag_service_is_not_ready_returns_503(unit_client):
     ] = lambda: None
 
     response = unit_client.post(
-        "/api/v1/query", 
+        url="/api/v1/query",
         json={"question": "ping"},
     )
 
@@ -22,8 +26,48 @@ def test_query_rag_service_is_not_ready_returns_503(unit_client):
         "RAG service is not ready: LLM/embeddings are unavailable"
     )
     assert data["code"] == "RAG_SERVICE_NOT_READY"
-       
-def test_query_index_returns_200(unit_client):
+
+
+def test_query_prompt_not_found_returns_404(unit_client, mocker):
+    prompt = "definitely_not_a_prompt_xyz.yaml"
+
+    mock_service = RagService(
+        reranker=Mock(spec=CrossEncoder),
+        gen_llm=Mock(spec=ChatOllama),
+        gen_embeddings=Mock(spec=OllamaEmbeddings),
+    )
+    mock_service._index = Mock()
+    mock_service.reference_map = {"test": "answer"}
+
+    mocker.patch(
+        "src.services.rag.service.retrieve_top_k_results",
+        return_value=[Document(page_content="chunk")],
+    )
+    mocker.patch(
+        "src.services.rag.service.rerank_chunks",
+        return_value=[Document(page_content="reranked_chunk")],
+    )
+
+    unit_client.app.dependency_overrides[
+        get_rag_service
+    ] = lambda: mock_service
+
+    response = unit_client.post(
+        url="/api/v1/query",
+        json={
+            "question": "test",
+            "prompt": prompt,
+        }
+    )
+
+    assert response.status_code == 404
+    data = response.json()
+
+    assert data["detail"] == f"Prompt not found: {prompt}"
+    assert data["code"] == "PROMPT_NOT_FOUND"
+
+
+def test_query_returns_200(unit_client):
     mock_service = Mock(spec=RagService)
     mock_service.reference_map = {"test": "answer"}
 
@@ -37,7 +81,7 @@ def test_query_index_returns_200(unit_client):
             reranker_score=0.7,
             relative_score=0.8,
             chunk="chunk"
-    )])
+        )])
 
     mock_service.run.return_value = (
         mock_response,
@@ -49,7 +93,7 @@ def test_query_index_returns_200(unit_client):
     ] = lambda: mock_service
 
     response = unit_client.post(
-        "/api/v1/query", 
+        url="/api/v1/query",
         json={"question": "test"}
     )
 

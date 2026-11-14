@@ -16,46 +16,49 @@ from src.core.paths import paths
 def _get_handler() -> CallbackHandler:
     return CallbackHandler()
 
+
 def get_prompt(prompt: str) -> ChatPromptTemplate:
     prompt_path = paths.data.prompts / prompt
-            
+
     if not prompt_path.exists():
         raise NotFoundError(
             detail=f"Prompt not found: {prompt}",
             code="PROMPT_NOT_FOUND",
         )
-    
+
     with open(prompt_path, "r", encoding="utf-8") as f:
         prompts = yaml.safe_load(f)
-    
+
     return ChatPromptTemplate.from_messages(messages=[
-        (msg["role"], msg["content"]) 
+        (msg["role"], msg["content"])
         for msg in prompts["messages"]
     ])
 
+
 def prepare_messages(
     query: str,
-    prompt: str, 
+    prompt: str,
     reranked_docs: list[Document],
 ) -> list[BaseMessage]:
     context = "\n---\n".join(
         doc.page_content for doc in reranked_docs
     )
-        
+
     return get_prompt(prompt=prompt).format_messages(
-        context=context, 
+        context=context,
         question=query,
     )
 
+
 def generate_answer(
-    llm: ChatOllama, 
+    llm: ChatOllama,
     query: str,
     reranked_docs: list[Document],
     prompt: str
 ) -> AIMessage:
     messages = prepare_messages(
-        query=query, 
-        prompt=prompt, 
+        query=query,
+        prompt=prompt,
         reranked_docs=reranked_docs
     )
 
@@ -69,10 +72,11 @@ def generate_answer(
     except ConnectionError:
         raise ServiceError(
             status_code=503,
-            detail="Generation LLM provider is unavailable, " \
+            detail="Generation LLM provider is unavailable, "
             "try again later",
-             code="OLLAMA_UNAVAILABLE",
+            code="OLLAMA_UNAVAILABLE",
         )
+
 
 def stream_answer(
     llm: ChatOllama,
@@ -81,8 +85,8 @@ def stream_answer(
     prompt: str
 ) -> Iterator[str]:
     messages = prepare_messages(
-        query=query, 
-        prompt=prompt, 
+        query=query,
+        prompt=prompt,
         reranked_docs=reranked_docs
     )
 
@@ -93,7 +97,7 @@ def stream_answer(
     except ConnectionError:
         raise ServiceError(
             status_code=503,
-            detail="Generation LLM provider is unavailable, " \
+            detail="Generation LLM provider is unavailable, "
             "try again later",
-                code="OLLAMA_UNAVAILABLE",
+            code="OLLAMA_UNAVAILABLE",
         )
