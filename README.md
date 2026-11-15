@@ -453,6 +453,15 @@ curl -X POST http://127.0.0.1:8000/api/v1/query \
   -d '{"question": "ваш вопрос"}'
 ```
 
+В запрос также в качестве параметра можно передать промпт в формате `your_prompt.yaml`, чтобы использовать его в качестве основного при генерации ответа. Если промпт в запросе явно не указан - по умолчанию используется тот, что указан в `.env` в качестве `ACTIVE_PROMPT`.
+
+#### Пример запроса (cURL):
+```bash
+curl -X POST http://127.0.0.1:8000/api/v1/query \
+  -H "Content-Type: application/json" \
+  -d '{"question": "ваш вопрос", "prompt": "your_prompt.yaml"}'
+```
+
 > **CMD (Windows):** используйте экранирование `\"` или сохраните тело в файл и передайте через `-d @body.json` \
 > **Git Bash (Windows):** если возникают проблемы с кодировкой, используйте файл: `curl -X POST ... -d @body.json`
 
@@ -460,12 +469,13 @@ curl -X POST http://127.0.0.1:8000/api/v1/query \
 #### Пример ответа (`200 OK`):
 ```json
 {
-    "request_id": "01a16a20-25ed-7a41-b955-1d36983e8d3b-0",
+    "request_id": "lc_run--01a1df1c-69ff-7aa0-b252-6a8150f44384-0",
+    "generated_at": "2026-11-15T12:09:22.783559Z",
     "answer": "ответ на ваш вопрос",
     "sources": [
         {
             "document": "название документа",
-            "page_number": 1,
+            "page_number": "1",
             "chunk_index": 0,
             "reranker_score": 8.1366,
             "relative_score": 1.0,
@@ -473,7 +483,7 @@ curl -X POST http://127.0.0.1:8000/api/v1/query \
         },
         {
             "document": "название документа",
-            "page_number": 1,
+            "page_number": "1",
             "chunk_index": 1,
             "reranker_score": 8.1281,
             "relative_score": 0.999,
@@ -498,7 +508,7 @@ curl -X POST http://127.0.0.1:8000/api/v1/query \
 ```bash
 curl -X POST http://127.0.0.1:8000/api/v1/eval/run \
   -H "Content-Type: application/json" \
-  -d '{"request_id": "01a16a0f-edfd-7483-b959-1c2cb89df448-0"}'
+  -d '{"request_id": "lc_run--01a1df1c-69ff-7aa0-b252-6a8150f44384-0"}'
 ```
 
 > **CMD (Windows):** используйте экранирование `\"` или сохраните тело в файл и передайте через `-d @body.json` \
@@ -508,13 +518,37 @@ curl -X POST http://127.0.0.1:8000/api/v1/eval/run \
 #### Пример ответа (`200 OK`):
 ```json
 {
-    "request_id": "01a16a20-25ed-7a41-b955-1d36983e8d3b-0",
+    "request_id": "lc_run--01a1df1c-69ff-7aa0-b252-6a8150f44384-0",
     "judge_model": "qwen2.5:14b",
     "evaluated_at": "2026-10-23T18:59:53.708726Z",
     "metrics": {
         "faithfulness": 1.0,
-        "answer_relevancy": 0.6388781242597512,
-        "llm_context_precision_with_reference": 0.699999999965,
+        "answer_relevancy": 0.6933,
+        "llm_context_precision_with_reference": 0.7,
+        "context_recall": 1.0
+    }
+}
+```
+В запрос также в качестве параметра можно явно передать значения метрик, чтобы оценить сгененированный ответ на основе необходимого вам набора метрик. Если метрики в запросе явно не указаны - оценка ответа будет производиться согласно полному набору метрик.
+
+#### Пример запроса (cURL):
+```bash
+curl -X POST http://127.0.0.1:8000/api/v1/eval/run \
+  -H "Content-Type: application/json" \
+  -d '{
+        "request_id": "lc_run--01a1df1c-69ff-7aa0-b252-6a8150f44384-0", 
+        "metrics": ["answer_relevancy", "context_recall"]
+      }'
+```
+
+#### Пример ответа (`200 OK`):
+```json
+{
+    "request_id": "lc_run--01a1df1c-69ff-7aa0-b252-6a8150f44384-0",
+    "judge_model": "qwen2.5:14b",
+    "evaluated_at": "2026-10-23T18:59:53.708726Z",
+    "metrics": {
+        "answer_relevancy": 0.6933,
         "context_recall": 1.0
     }
 }
@@ -528,6 +562,39 @@ curl -X POST http://127.0.0.1:8000/api/v1/eval/run \
 }
 ```
 
+* **POST** `/eval/experiment`
+* **Описание:** запускает эксперимет в Langfuse на основе заданного датасета
+
+Если датасет предварительно не загружен в Langfuse, то он генерируется автоматически на основе тестового набора. Название датасета указывается в формате `dataset_name.csv` и полностью совпадает с названием тестового набора, который будет выбран в качестве основы для его генерации (в случае, если датасет не загружен)
+
+#### Пример запроса (cURL):
+```bash
+curl -X POST http://127.0.0.1:8000/api/v1/eval/experiment \
+  -H "Content-Type: application/json" \
+  -d '{"dataset": "dataset_name.csv"}'
+```
+
+В запрос также в качестве параметров можно передать промпт и список метрик. Если промпт и метрики явно не указаны - эксперимент будет запущен с промптом, указанным в `.env` в качестве `ACTIVE_PROMPT` и оценка будет произведена согласно полному набору метрик.
+
+#### Пример запроса (cURL):
+```bash
+curl -X POST http://127.0.0.1:8000/api/v1/eval/experiment \
+  -H "Content-Type: application/json" \
+  -d '{
+        "dataset": "dataset_name.csv",
+        "prompt": "your_prompt.yaml",
+        "metrics": ["context_recall"]
+      }'
+```
+
+#### Пример ответа (`200 OK`):
+```json
+{
+    "status": "running",
+    "started_at": "2026-11-15T09:59:54.125501Z",
+    "run_name": "lf_run--5f7f2603-bebd-4924-bbaa-b5c9bbd7f05c"
+}
+```
 
 ## Ключевые решения
 - `chunk_size` зависит от размера документа: для маленьких — 300-500, для больших — 1000-1500. Слишком маленькие чанки теряют контекст, слишком большие — размывают эмбеддинги
