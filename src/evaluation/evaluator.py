@@ -23,8 +23,8 @@ RAGAS_METRICS = {
     "llm_context_precision_with_reference": (
         LLMContextPrecisionWithReference
     ),
-    "llm_context_recall": LLMContextRecall,
-    "response_relevancy": ResponseRelevancy,
+    "context_recall": LLMContextRecall,
+    "answer_relevancy": ResponseRelevancy,
 }
 
 

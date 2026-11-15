@@ -16,9 +16,9 @@ from src.services.rag.service import RagService
 @pytest.mark.parametrize(
     "prompt, metrics",
     [
-        ("definitely_existing_prompt_xyz.yaml", ["llm_context_recall"],),
+        ("definitely_existing_prompt_xyz.yaml", ["context_recall"],),
         ("definitely_existing_prompt_xyz.yaml", None),
-        (None, ["llm_context_recall"],),
+        (None, ["context_recall"],),
         (None, None),
     ],
     ids=[
@@ -81,7 +81,7 @@ def test_eval_experiment_service_is_not_ready_returns_503(unit_client):
         json={
             "dataset": "definitely_existing_dataset_xyz.csv",
             "prompt": "definitely_existing_prompt_xyz.yaml",
-            "metrics": ["llm_context_recall"]
+            "metrics": ["context_recall"]
         },
     )
 

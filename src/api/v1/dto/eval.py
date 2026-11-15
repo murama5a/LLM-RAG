@@ -1,6 +1,6 @@
 from enum import Enum
 
-from pydantic import BaseModel, ConfigDict, model_serializer
+from pydantic import BaseModel, ConfigDict
 
 
 # region /eval/run
@@ -16,10 +16,6 @@ class EvalMetrics(BaseModel):
     answer_relevancy: float | None = None
     llm_context_precision_with_reference: float | None = None
     context_recall: float | None = None
-
-    @model_serializer
-    def ser_model(self) -> dict[str, float]:
-        return {k: v for k, v in self.__dict__.items() if v is not None}
 
 
 class EvalResponse(BaseModel):

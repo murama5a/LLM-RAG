@@ -20,8 +20,8 @@ from src.evaluation.evaluator import (
 @pytest.mark.parametrize(
     "metrics, metrics_count",
     [
-        (["llm_context_recall", "faithfulness"], 2),
-        (["response_relevancy", "response_relevancy"], 1),
+        (["context_recall", "faithfulness"], 2),
+        (["answer_relevancy", "answer_relevancy"], 1),
         (None, len(RAGAS_METRICS))
     ],
     ids=[
@@ -90,7 +90,7 @@ def test_get_scores_returns_scores():
 
 
 def test_evaluate_answer_returns_scores(mocker):
-    metrics = ["llm_context_recall", "response_relevancy"]
+    metrics = ["context_recall", "answer_relevancy"]
 
     mock_llm = Mock(spec=ChatOllama)
     mock_llm.model = "model_name"
@@ -108,8 +108,8 @@ def test_evaluate_answer_returns_scores(mocker):
     mock_get_scores = mocker.patch(
         "src.evaluation.evaluator.get_scores",
         return_value={
-            "llm_context_recall": 0.7,
-            "response_relevancy": 0.9,
+            "context_recall": 0.7,
+            "answer_relevancy": 0.9,
         },
     )
 

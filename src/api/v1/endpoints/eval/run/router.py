@@ -21,7 +21,8 @@ router = APIRouter(prefix="/eval", tags=["eval"])
         200: {"model": EvalResponse},
         404: {"model": ErrorResponse},
         503: {"model": ErrorResponse},
-    }
+    },
+    response_model_exclude_none=True,
 )
 def run_eval(
     body: EvalRequest,

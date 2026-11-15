@@ -124,7 +124,7 @@ async def test_make_ragas_evaluator_scoring_fails_raises_exception():
     exception_details = "evaluation_fails"
 
     metric = Mock()
-    metric.name = "response_relevancy"
+    metric.name = "answer_relevancy"
     metric.single_turn_ascore.side_effect = ValueError(exception_details)
 
     with pytest.raises(ValueError) as exception:

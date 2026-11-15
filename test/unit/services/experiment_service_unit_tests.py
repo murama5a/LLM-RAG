@@ -27,7 +27,7 @@ def test_prepare_experiment_data_invalid_prompt_returns_not_found():
 
         mock_service.prepare_experiment_data(
             dataset_name="definitely_existing_dataset_xyz.csv",
-            requested_metrics=["llm_context_recall"],
+            requested_metrics=["context_recall"],
             prompt=prompt,
         )
 
@@ -68,7 +68,7 @@ def test_prepare_experiment_data_testset_not_exists_returns_not_found(mocker):
     with pytest.raises(NotFoundError) as error:
         mock_service.prepare_experiment_data(
             dataset_name=dataset_name,
-            requested_metrics=["llm_context_recall"],
+            requested_metrics=["context_recall"],
             prompt="definitely_existing_prompt_xyz.yaml",
         )
 
@@ -106,7 +106,7 @@ def test_prepare_experiment_data_invalid_metrics_returns_bad_request(mocker):
     with pytest.raises(BadRequestError) as error:
         mock_service.prepare_experiment_data(
             dataset_name="definitely_existing_dataset_xyz.csv",
-            requested_metrics=["llm_context_recall", invalid_metric_name],
+            requested_metrics=["context_recall", invalid_metric_name],
             prompt="definitely_existing_prompt_xyz.yaml",
         )
 
@@ -139,7 +139,7 @@ def test_prepare_experiment_data_returns_experiment_data(mocker):
 
     data = mock_service.prepare_experiment_data(
         dataset_name="definitely_existing_dataset_xyz.csv",
-        requested_metrics=["llm_context_recall"],
+        requested_metrics=["context_recall"],
         prompt="definitely_existing_prompt_xyz.yaml",
     )
 
