@@ -6,3 +6,19 @@ class QueryRequest(BaseModel):
     prompt: str | None = None
 
     model_config = ConfigDict(extra="forbid")
+
+
+class Source(BaseModel):
+    document: str
+    page_number: str
+    chunk_index: int
+    reranker_score: float | None = None
+    relative_score: float | None = None
+    chunk: str
+
+
+class QueryResponse(BaseModel):
+    request_id: str
+    generated_at: str
+    answer: str
+    sources: list[Source]

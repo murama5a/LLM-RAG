@@ -1,16 +1,11 @@
-from pydantic import BaseModel
+from dataclasses import dataclass
+
+from langchain_core.documents import Document
 
 
-class Source(BaseModel):
-    document: str
-    page_number: int
-    chunk_index: int
-    reranker_score: float | None = None
-    relative_score: float | None = None
-    chunk: str
-
-class QueryResponse(BaseModel):
+@dataclass
+class RagData:
     request_id: str
     answer: str
-    sources: list[Source]
-    
+    contexts: list[str]
+    docs: list[Document]

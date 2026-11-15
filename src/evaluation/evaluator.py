@@ -67,7 +67,7 @@ def get_metrics(
 def get_scores(
     eval_data: SingleTurnSample,
     metrics: list
-) -> dict[str, str]:
+) -> dict[str, float]:
     scores = {}
 
     for metric in metrics:
@@ -101,7 +101,7 @@ def evaluate_answer(
     evaluator_embeddings: HuggingFaceEmbeddings,
     required_metrics: list[str] | None,
     eval_data: SingleTurnSample,
-) -> dict[str, str]:
+) -> dict[str, float]:
     input_data = {
         "judge": evaluator_llm.model,
         "embeddings": evaluator_embeddings.model_name,

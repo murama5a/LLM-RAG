@@ -1,8 +1,10 @@
+from datetime import datetime, timezone
+
 from fastapi import APIRouter, BackgroundTasks, Depends
 
 from src.api.v1.dto.error import ErrorResponse
-from src.api.v1.dto.experiment import (
-    ExperimentRequest, 
+from src.api.v1.dto.eval import (
+    ExperimentRequest,
     ExperimentResponse,
     RunStatus,
 )
@@ -10,6 +12,7 @@ from src.core.dependencies import get_experiment_service
 from src.core.exceptions import ServiceError
 from src.core.settings import settings
 from src.services.eval.experiment.service import ExperimentService
+from src.utils.formatting import format_datetime
 
 router = APIRouter(prefix="/eval", tags=["eval"])
 
@@ -29,7 +32,7 @@ def run_experiment(
 ):
     if experiment_service is None:
         raise ServiceError(
-            503, 
+            503,
             (
                 "Experiment service is not ready: "
                 "core services are not initialized"
@@ -57,5 +60,6 @@ def run_experiment(
     )
     return ExperimentResponse(
         status=RunStatus.OK,
-        run_name = experiment_data.run_name,
+        started_at=format_datetime(datetime.now(timezone.utc)),
+        run_name=experiment_data.run_name,
     )

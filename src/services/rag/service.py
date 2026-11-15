@@ -1,4 +1,4 @@
-from pathlib import Path
+import uuid
 
 from langchain_community.vectorstores import FAISS
 from langchain_core.documents import Document
@@ -10,16 +10,16 @@ from src.core.paths import paths
 from src.core.settings import settings
 from src.evaluation.testset import get_or_generate_reference_map
 from src.models.generator import generate_answer
-from src.rag.ingestion import chunk_recursively, get_sources, parse_sources 
+from src.rag.ingestion import chunk_recursively, get_sources, parse_sources
 from src.rag.reranking import rerank_chunks
 from src.rag.retrieval import retrieve_top_k_results
 from src.rag.vectorstore import build_index, get_index_chunks, index_exists
-from src.services.rag.schemas import QueryResponse, Source
+from src.services.rag.schemas import RagData
 
 
 class RagService:
     def __init__(
-        self, 
+        self,
         reranker: CrossEncoder,
         gen_llm: ChatOllama,
         gen_embeddings: OllamaEmbeddings,
@@ -39,11 +39,11 @@ class RagService:
     def chunks(self) -> list[Document]:
         return self._chunks
 
-    def prepare_index(self,force_rebuild: bool = False):
+    def prepare_index(self, force_rebuild: bool = False):
         if not force_rebuild and index_exists():
             index = FAISS.load_local(
-                folder_path=str(paths.service.vectorstore), 
-                embeddings=self.gen_embeddings, 
+                folder_path=str(paths.service.vectorstore),
+                embeddings=self.gen_embeddings,
                 allow_dangerous_deserialization=True,
             )
         else:
@@ -51,20 +51,21 @@ class RagService:
 
             if len(sources) == 0:
                 raise BadRequestError(
-                    detail="An error occured while trying to build index: "\
+                    detail="An error occured while trying to build index: "
                     "no supported sources found",
                     code="NO_SOURCES_FOUND",
                 )
 
-            pages = parse_sources(sources=sources);
+            pages = parse_sources(sources=sources)
+
             chunks = chunk_recursively(
                 pages=pages,
                 chunk_size=settings.chunking.chunk_size,
                 chunk_overlap=settings.chunking.chunk_overlap,
             )
-            
+
             index = build_index(
-                chunks=chunks, 
+                chunks=chunks,
                 embeddings=self.gen_embeddings
             )
 
@@ -78,7 +79,7 @@ class RagService:
         try:
             self.prepare_index(force_rebuild=force_rebuild)
         except ServiceError:
-            raise 
+            raise
         except ConnectionError:
             raise ServiceError(
                 status_code=503,
@@ -98,10 +99,10 @@ class RagService:
     def run(
         self,
         question: str,
-        top_k_retrieve: int, 
+        top_k_retrieve: int,
         top_k_final: int,
         prompt: str | None = None,
-    ) -> tuple[QueryResponse, list[str]]:
+    ) -> RagData:
         if self._index is None:
             raise ServiceError(
                 status_code=503,
@@ -111,45 +112,30 @@ class RagService:
             )
 
         top_k_results = retrieve_top_k_results(
-            index=self._index, 
-            query=question, 
+            index=self._index,
+            query=question,
             k=top_k_retrieve,
         )
 
         sorted_results = rerank_chunks(
             reranker=self.reranker,
-            query=question, 
-            chunks=top_k_results, 
+            query=question,
+            chunks=top_k_results,
             top_k_final=top_k_final,
         )
 
         active_prompt = prompt or settings.active_prompt
-        
+
         response = generate_answer(
-            llm=self.gen_llm, 
+            llm=self.gen_llm,
             query=question,
             reranked_docs=sorted_results,
-            prompt=active_prompt, 
+            prompt=active_prompt,
         )
 
-        sources = [
-            Source(
-                document=Path(doc.metadata.get("source", "unknown")).name,
-                page_number=str(doc.metadata.get("page_label", 0)),
-                chunk_index=doc.metadata.get("chunk_index"),
-                reranker_score=doc.metadata.get("reranker_score"),
-                relative_score=doc.metadata.get("relative_score"),
-                chunk=f"{doc.page_content[:500]}...", 
-            )
-            for doc in sorted_results
-        ]
-
-        query_response = QueryResponse(
-            request_id=response.id,
-            answer=response.content,
-            sources=sources,
+        return RagData(
+            request_id=response.id or f"lc_run--{uuid.uuid4()}-0",
+            answer=str(response.content),
+            contexts=[doc.page_content for doc in sorted_results],
+            docs=sorted_results,
         )
-
-        contexts = [doc.page_content for doc in sorted_results]
-
-        return query_response, contexts

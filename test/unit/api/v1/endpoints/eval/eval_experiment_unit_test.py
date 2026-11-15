@@ -6,7 +6,7 @@ from langchain_ollama import ChatOllama
 from langchain_huggingface import HuggingFaceEmbeddings
 from langfuse._client.datasets import DatasetClient
 
-from src.api.v1.dto.experiment import RunStatus
+from src.api.v1.dto.eval import RunStatus
 from src.core.dependencies import get_experiment_service
 from src.services.eval.experiment.service import ExperimentService
 from src.services.eval.run.service import EvalService
@@ -66,6 +66,7 @@ def test_eval_experiment_returns_200(unit_client, mocker, prompt, metrics):
     assert response.status_code == 200
 
     data = response.json()
+    assert "started_at" in data.keys()
     assert data["status"] == RunStatus.OK
     assert re.match(r"^lf_run--[0-9a-f-]{36}$", data["run_name"])
 

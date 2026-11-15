@@ -91,7 +91,7 @@ def make_rag_task(rag_service: RagService, prompt: str | None):
     def rag_task(*, item, **kwargs) -> dict[str, Any]:
         question = item.input
 
-        response, contexts = rag_service.run(
+        rag_data = rag_service.run(
             question=question,
             top_k_retrieve=settings.retrieval.top_k_retrieve,
             top_k_final=settings.reranking.top_k_final,
@@ -99,7 +99,7 @@ def make_rag_task(rag_service: RagService, prompt: str | None):
         )
 
         return {
-            "answer": response.answer,
-            "contexts": contexts,
+            "answer": rag_data.answer,
+            "contexts": rag_data.contexts,
         }
     return rag_task

@@ -16,8 +16,7 @@ from src.evaluation.experiments.experiment import (
     make_rag_task,
     make_ragas_evaluator,
 )
-from src.services.rag.service import RagService
-from src.services.rag.schemas import QueryResponse, Source
+from src.services.rag.service import RagData, RagService
 
 
 def test_get_or_create_dataset_returns_existing_dataset(mocker):
@@ -162,13 +161,11 @@ def test_make_rag_task_returns_answer_and_contexts(mocker, prompt):
         gen_embeddings=Mock(spec=OllamaEmbeddings),
     )
 
-    mock_result = (
-        QueryResponse(
-            request_id="request_id",
-            answer="answer",
-            sources=[Mock(spec=Source)]
-        ),
-        ["ctx1", "ctx2"],
+    mock_result = RagData(
+        request_id="test_requst_id",
+        answer="answer",
+        contexts=["ctx1", "ctx2"],
+        docs=[Mock()]
     )
 
     mocker.patch.object(mock_service, "run", return_value=mock_result)
@@ -183,8 +180,8 @@ def test_make_rag_task_returns_answer_and_contexts(mocker, prompt):
 
     result = rag_task(item=mock_item)
 
-    assert result["answer"] == mock_result[0].answer
-    assert result["contexts"] == mock_result[1]
+    assert result["answer"] == mock_result.answer
+    assert result["contexts"] == mock_result.contexts
 
     mock_service.run.assert_called_once()
     call_args = mock_service.run.call_args

@@ -4,9 +4,9 @@ from langchain_core.documents import Document
 from langchain_ollama import ChatOllama, OllamaEmbeddings
 from sentence_transformers import CrossEncoder
 
+from src.api.v1.dto.query import Source
 from src.core.dependencies import get_rag_service
-from src.services.rag.schemas import QueryResponse, Source
-from src.services.rag.service import RagService
+from src.services.rag.service import RagData, RagService
 
 
 def test_query_rag_service_is_not_ready_returns_503(unit_client):
@@ -36,7 +36,9 @@ def test_query_prompt_not_found_returns_404(unit_client, mocker):
         gen_llm=Mock(spec=ChatOllama),
         gen_embeddings=Mock(spec=OllamaEmbeddings),
     )
-    mock_service._index = Mock()
+
+    mocker.patch.object(mock_service, "_index", return_value=Mock())
+
     mock_service.reference_map = {"test": "answer"}
 
     mocker.patch(
@@ -67,40 +69,52 @@ def test_query_prompt_not_found_returns_404(unit_client, mocker):
     assert data["code"] == "PROMPT_NOT_FOUND"
 
 
-def test_query_returns_200(unit_client):
+def test_query_returns_200(unit_client, mocker):
     mock_service = Mock(spec=RagService)
-    mock_service.reference_map = {"test": "answer"}
+    mock_service.reference_map = {"test": "ref_value"}
 
-    mock_response = QueryResponse(
+    rag_data = RagData(
         request_id="test_requst_id",
         answer="answer",
-        sources=[Source(
+        contexts=["ctx1", "ctx2"],
+        docs=[Mock(spec=Document)]
+    )
+
+    mock_service.run.return_value = rag_data
+
+    sources = [
+        Source(
             document="doc",
-            page_number=1,
+            page_number="1",
             chunk_index=1,
             reranker_score=0.7,
             relative_score=0.8,
             chunk="chunk"
-        )])
+        )]
 
-    mock_service.run.return_value = (
-        mock_response,
-        ["ctx1", "ctx2"]
+    mocker.patch(
+        "src.api.v1.endpoints.query.router.build_sources",
+        return_value=sources,
     )
 
     unit_client.app.dependency_overrides[
         get_rag_service
     ] = lambda: mock_service
 
+    question = "test"
+
     response = unit_client.post(
         url="/api/v1/query",
-        json={"question": "test"}
+        json={"question": question}
     )
 
-    assert unit_client.app.state.eval_buffer["test_requst_id"]["reference"] == "answer"
+    assert unit_client.app.state.eval_buffer["test_requst_id"][
+        "reference"
+    ] == mock_service.reference_map.get(question)
 
     assert response.status_code == 200
     data = response.json()
 
-    assert data["answer"] == "answer"
-    assert len(data["sources"]) == 1
+    assert "generated_at" in data.keys()
+    assert data["answer"] == rag_data.answer
+    assert len(data["sources"]) == len(sources)

@@ -17,13 +17,14 @@ def test_run_evaluation_eval_data_is_empty_raises_not_found():
     with pytest.raises(NotFoundError) as error:
         mock_service.run_evaluation(
             request_id="test_request_id",
-            metrics=None, 
+            metrics=None,
             eval_buffer={}
         )
 
     assert error.value.status_code == 404
     assert error.value.detail == "Request with the provided ID not found"
     assert error.value.code == "REQUEST_ID_NOT_FOUND"
+
 
 @pytest.mark.parametrize("reference", [None, ""])
 def test_run_evaluation_reference_not_exists_raises_bad_request(reference):
@@ -35,7 +36,7 @@ def test_run_evaluation_reference_not_exists_raises_bad_request(reference):
     with pytest.raises(BadRequestError) as error:
         mock_service.run_evaluation(
             request_id="test_request_id",
-            metrics=None, 
+            metrics=None,
             eval_buffer={"test_request_id": {"reference": reference}},
         )
 
@@ -46,12 +47,13 @@ def test_run_evaluation_reference_not_exists_raises_bad_request(reference):
     )
     assert error.value.code == "REFERENCE_REQUIRED"
 
-def test_run_evaluation_ollama_is_unavailable_raises_service_error(mocker):   
+
+def test_run_evaluation_ollama_is_unavailable_raises_service_error(mocker):
     mocker.patch(
-        "src.services.eval.run.service.evaluate_answer", 
-        side_effect = ConnectionError()
+        "src.services.eval.run.service.evaluate_answer",
+        side_effect=ConnectionError()
     )
-    
+
     mock_service = EvalService(
         eval_llm=Mock(spec=ChatOllama),
         eval_embeddings=Mock(spec=HuggingFaceEmbeddings),
@@ -60,7 +62,7 @@ def test_run_evaluation_ollama_is_unavailable_raises_service_error(mocker):
     with pytest.raises(ServiceError) as error:
         mock_service.run_evaluation(
             request_id="test_request_id",
-            metrics=None,  
+            metrics=None,
             eval_buffer={
                 "test_request_id": {
                     "trace_id": "trace_123",
@@ -68,7 +70,7 @@ def test_run_evaluation_ollama_is_unavailable_raises_service_error(mocker):
                     "answer": "answer",
                     "contexts": ["ctx_1", "ctx_2"],
                     "reference": "reference",
-            }},
+                }},
         )
 
     assert error.value.status_code == 503
@@ -77,7 +79,8 @@ def test_run_evaluation_ollama_is_unavailable_raises_service_error(mocker):
     )
     assert error.value.code == "OLLAMA_UNAVAILABLE"
 
-def test_run_evaluation_success_returns_scores(mocker):
+
+def test_run_evaluation_success_returns_eval_data(mocker):
     mock_scores = {
         "faithfulness": 0.9,
         "answer_relevancy": 0.8,
@@ -86,10 +89,10 @@ def test_run_evaluation_success_returns_scores(mocker):
     }
 
     mocker.patch(
-        "src.services.eval.run.service.evaluate_answer", 
+        "src.services.eval.run.service.evaluate_answer",
         return_value=mock_scores
     )
-    
+
     mock_service = EvalService(
         eval_llm=Mock(spec=ChatOllama),
         eval_embeddings=Mock(spec=HuggingFaceEmbeddings),
@@ -97,9 +100,9 @@ def test_run_evaluation_success_returns_scores(mocker):
 
     trace_id_in = "trace_123"
 
-    response, trace_id_out = mock_service.run_evaluation(
+    eval_data = mock_service.run_evaluation(
         request_id="test_request_id",
-        metrics=None, 
+        metrics=None,
         eval_buffer={
             "test_request_id": {
                 "trace_id": trace_id_in,
@@ -107,11 +110,13 @@ def test_run_evaluation_success_returns_scores(mocker):
                 "answer": "answer",
                 "contexts": ["ctx_1", "ctx_2"],
                 "reference": "reference",
-        }},
+            }},
     )
-    
-    for metric_name, score in response.metrics.model_dump().items():
+
+    assert len(eval_data.scores) == len(mock_scores)
+
+    for metric_name, score in eval_data.scores.items():
         assert metric_name in mock_scores.keys()
         assert score == mock_scores[metric_name]
-        
-    assert trace_id_in == trace_id_out
+
+    assert trace_id_in == eval_data.trace_id
