@@ -18,7 +18,7 @@ def _get_handler() -> CallbackHandler:
 
 
 def get_prompt(prompt: str) -> ChatPromptTemplate:
-    prompt_path = paths.data.prompts / prompt
+    prompt_path = (paths.data.prompts / prompt).with_suffix('.yaml')
 
     if not prompt_path.exists():
         raise NotFoundError(
@@ -54,7 +54,8 @@ def generate_answer(
     llm: ChatOllama,
     query: str,
     reranked_docs: list[Document],
-    prompt: str
+    prompt: str,
+    reasoning: bool | None,
 ) -> AIMessage:
     messages = prepare_messages(
         query=query,
@@ -68,6 +69,7 @@ def generate_answer(
             config={
                 "callbacks": [_get_handler()]
             },
+            reasoning=reasoning,
         )
     except ConnectionError:
         raise ServiceError(
@@ -82,7 +84,8 @@ def stream_answer(
     llm: ChatOllama,
     query: str,
     reranked_docs: list[Document],
-    prompt: str
+    prompt: str,
+    reasoning: bool | None,
 ) -> Iterator[str]:
     messages = prepare_messages(
         query=query,
@@ -91,7 +94,7 @@ def stream_answer(
     )
 
     try:
-        for chunk in llm.stream(input=messages):
+        for chunk in llm.stream(input=messages, reasoning=reasoning):
             if isinstance(chunk.content, str) and chunk.content:
                 yield chunk.content
     except ConnectionError:

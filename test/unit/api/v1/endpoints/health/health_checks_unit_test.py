@@ -1,15 +1,11 @@
 import pytest
 from unittest.mock import Mock, PropertyMock
 
+from langchain_classic.embeddings import CacheBackedEmbeddings
 from langchain_huggingface import HuggingFaceEmbeddings
-from langchain_ollama import ChatOllama, OllamaEmbeddings
+from langchain_ollama import ChatOllama
 
 from src.api.v1.dto.health import ServiceStatus
-from src.core.settings import settings
-from src.services.eval.run.service import EvalService
-from src.services.rag.service import RagService
-
-
 from src.api.v1.endpoints.health.checks import (
     check_evaluation_embeddings,
     check_evaluation_llm,
@@ -22,6 +18,9 @@ from src.api.v1.endpoints.health.checks import (
     check_vectorstore,
     compute_overall_status,
 )
+from src.core.settings import settings
+from src.services.eval.run.service import EvalService
+from src.services.rag.service import RagService
 from test.unit.api.v1.endpoints.health.test_data import (
     HEALTHY_SERVICE,
     IDS_OVERALL_STATUS,
@@ -184,14 +183,14 @@ def test_check_generation_llm(
     assert check_generation_llm(rag_service=service).status == expected_status
 
     if service is not None:
-        mock.assert_called_once_with(settings.generation.model)
+        mock.assert_called_once_with(settings.llm.generation.model)
 
 
 @pytest.mark.parametrize(
     "service, response, expected_status",
     [
         (None, None, ServiceStatus.FAIL),
-        (Mock(spec=OllamaEmbeddings), HEALTHY_SERVICE, ServiceStatus.OK),
+        (Mock(spec=CacheBackedEmbeddings), HEALTHY_SERVICE, ServiceStatus.OK),
     ],
     ids=["response_is_empty", "response_is_not_empty"],
 )
@@ -210,7 +209,7 @@ def test_check_generation_embeddings(
         rag_service=service).status == expected_status
 
     if service is not None:
-        mock.assert_called_once_with(settings.generation.embedding_model)
+        mock.assert_called_once_with(settings.embeddings.generation.model)
 
 
 @pytest.mark.parametrize(
@@ -235,7 +234,7 @@ def test_check_evaluation_llm(
     assert check_evaluation_llm(eval_service=service).status == expected_status
 
     if service is not None:
-        mock.assert_called_once_with(settings.evaluation.model)
+        mock.assert_called_once_with(settings.llm.evaluation.model)
 
 
 def test_check_eval_embeddings_model_is_not_ready():

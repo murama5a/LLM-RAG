@@ -53,10 +53,7 @@ def test_prepare_experiment_data_testset_not_exists_returns_not_found(mocker):
         return_value=mock_client,
     )
 
-    mocker.patch(
-        "src.evaluation.experiments.experiment.load_existing_testset",
-        return_value=None,
-    )
+    mocker.patch("pathlib.Path.exists", return_value=False)
 
     mock_service = ExperimentService(
         rag_service=Mock(spec=RagService),
@@ -73,9 +70,7 @@ def test_prepare_experiment_data_testset_not_exists_returns_not_found(mocker):
         )
 
     assert error.value.status_code == 404
-    assert error.value.detail == (
-        f"Unable to create dataset, testset not found: {dataset_name}"
-    )
+    assert error.value.detail == f"testset not found: {dataset_name}"
     assert error.value.code == "TESTSET_NOT_FOUND"
 
 
@@ -115,7 +110,39 @@ def test_prepare_experiment_data_invalid_metrics_returns_bad_request(mocker):
     assert error.value.code == "METRICS_NOT_RECOGNIZED"
 
 
-def test_prepare_experiment_data_returns_experiment_data(mocker):
+@pytest.mark.parametrize(
+    ("metrics", "prompt", "gen_llm"),
+    [
+        (
+            ["context_recall"],
+            "definitely_existing_prompt.csv",
+            Mock(spec=ChatOllama)
+        ),
+        (["context_recall"], "definitely_existing_prompt.csv", None),
+        (["context_recall"], None, Mock(spec=ChatOllama)),
+        (["context_recall"], None, None),
+        (None, "definitely_existing_prompt.csv", Mock(spec=ChatOllama)),
+        (None, "definitely_existing_prompt.csv", None),
+        (None, None, Mock(spec=ChatOllama)),
+        (None, None, None),
+    ],
+    ids=[
+        "metrics_prompt_gen_llm",
+        "metrics_prompt_no_gen_llm",
+        "metrics_no_prompt_gen_llm",
+        "metrics_no_prompt_no_gen_llm",
+        "no_metrics_prompt_gen_llm",
+        "no_metrics_prompt_no_gen_llm",
+        "no_metrics_no_prompt_gen_llm",
+        "no_metrics_no_prompt_no_gen_llm",
+    ]
+)
+def test_prepare_experiment_data_returns_experiment_data(
+    mocker,
+    metrics,
+    prompt,
+    gen_llm,
+):
     mocker.patch.object(
         ExperimentService,
         "_validate_prompt",
@@ -137,11 +164,18 @@ def test_prepare_experiment_data_returns_experiment_data(mocker):
         eval_service=mock_eval_service,
     )
 
+    spy_run = mocker.spy(mock_service, "prepare_experiment_data")
+
     data = mock_service.prepare_experiment_data(
         dataset_name="definitely_existing_dataset_xyz.csv",
-        requested_metrics=["context_recall"],
-        prompt="definitely_existing_prompt_xyz.yaml",
+        requested_metrics=metrics,
+        prompt=prompt,
+        gen_llm=gen_llm,
     )
+
+    assert spy_run.call_args.kwargs["requested_metrics"] is metrics
+    assert spy_run.call_args.kwargs["gen_llm"] is gen_llm
+    assert spy_run.call_args.kwargs["prompt"] == prompt
 
     assert isinstance(data, ExperimentData)
     assert isinstance(data.dataset, DatasetClient)

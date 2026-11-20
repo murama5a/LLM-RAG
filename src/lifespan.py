@@ -7,13 +7,17 @@ from langfuse import Langfuse
 
 from src.core.exceptions import ServiceError
 from src.core.settings import settings
-from src.evaluation.testset import get_or_generate_reference_map
-from src.models.embeddings import get_eval_embeddings, get_gen_embeddings
+from src.evaluation.testset import load_reference_map
+from src.models.embeddings import (
+    create_eval_embeddings,
+    create_gen_embeddings,
+)
 from src.models.llm_client import create_eval_llm, create_gen_llm
 from src.models.reranker import get_reranker
-from src.services.eval.experiment.service import ExperimentService 
+from src.services.eval.experiment.service import ExperimentService
 from src.services.eval.run.service import EvalService
 from src.services.rag.service import RagService
+from src.services.testset.service import TestsetService
 
 logging.basicConfig(
     level=logging.INFO,
@@ -38,18 +42,19 @@ async def lifespan(app: FastAPI) -> AsyncGenerator[None, None]:
     gen_llm = create_gen_llm()
     eval_llm = create_eval_llm()
 
-    gen_embeddings = get_gen_embeddings()
-    eval_embeddings = get_eval_embeddings()
+    gen_embeddings = create_gen_embeddings()
+    eval_embeddings = create_eval_embeddings()
 
     reranker = get_reranker()
 
     app.state.rag_service = None
     app.state.eval_service = None
     app.state.experiment_service = None
-    
+
     app.state.eval_buffer = None
 
-    if (gen_llm is None 
+    if (
+        gen_llm is None
         or eval_llm is None
         or gen_embeddings is None
         or eval_embeddings is None
@@ -65,7 +70,7 @@ async def lifespan(app: FastAPI) -> AsyncGenerator[None, None]:
 
         app.state.eval_service = EvalService(
             eval_llm=eval_llm,
-            eval_embeddings=eval_embeddings, 
+            eval_embeddings=eval_embeddings,
         )
 
         app.state.experiment_service = ExperimentService(
@@ -76,20 +81,26 @@ async def lifespan(app: FastAPI) -> AsyncGenerator[None, None]:
         app.state.eval_buffer = {}
 
         try:
-            app.state.rag_service.prepare_index()
+            app.state.rag_service.prepare_index(
+                chunk_size=settings.chunking.chunk_size,
+                chunk_overlap=settings.chunking.chunk_overlap,
+            )
         except ServiceError as error:
             logger.warning("Failed to prepare index: %s", error.detail)
         except Exception as e:
             logger.warning("Failed to prepare index: %s", e)
 
+        app.state.testset_service = TestsetService(
+            gen_llm=gen_llm,
+            gen_embeddings=gen_embeddings,
+            chunks=app.state.rag_service.chunks
+        )
+
         try:
-            app.state.rag_service.reference_map = get_or_generate_reference_map(
-                generator_llm=app.state.rag_service.gen_llm,
-                generator_embeddings=app.state.rag_service.gen_embeddings,
-                chunks=app.state.rag_service.chunks,
+            app.state.rag_service.reference_map = load_reference_map(
+                path=settings.active_testset,
             )
         except Exception as e:
             logger.error("Failed to initialize reference map: %s", e)
 
     yield
-    

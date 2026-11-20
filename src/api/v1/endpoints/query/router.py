@@ -43,6 +43,7 @@ def query(
         question=body.question,
         top_k_final=settings.reranking.top_k_final,
         top_k_retrieve=settings.retrieval.top_k_retrieve,
+        reasoning=body.reasoning,
         prompt=body.prompt,
     )
 

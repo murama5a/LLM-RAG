@@ -31,6 +31,7 @@ class ExperimentService:
         dataset_name: str,
         requested_metrics: list[str] | None,
         prompt: str | None,
+        reasoning: bool | None,
     ):
         self._validate_prompt(prompt=prompt)
 
@@ -42,7 +43,11 @@ class ExperimentService:
             requested_metrics=requested_metrics,
         )
 
-        rag_task = make_rag_task(rag_service=self.rag_service, prompt=prompt)
+        rag_task = make_rag_task(
+            rag_service=self.rag_service,
+            prompt=prompt,
+            reasoning=reasoning,
+        )
 
         ragas_evaluators = [make_ragas_evaluator(metric) for metric in metrics]
 

@@ -35,6 +35,7 @@ class RunStatus(str, Enum):
 class ExperimentRequest(BaseModel):
     dataset: str | None
     prompt: str | None = None
+    reasoning: bool | None = None
     metrics: list[str] | None = None
 
     model_config = ConfigDict(extra="forbid")

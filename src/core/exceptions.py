@@ -4,10 +4,12 @@ class ServiceError(Exception):
         self.detail = detail
         self.code = code
 
+
 class NotFoundError(ServiceError):
     def __init__(self, detail, code="NOT_FOUND"):
         super().__init__(404, detail, code)
 
+
 class BadRequestError(ServiceError):
-    def __init__(self, detail, code="NOT_FOUND"):
+    def __init__(self, detail, code="BAD_REQUEST"):
         super().__init__(400, detail, code)

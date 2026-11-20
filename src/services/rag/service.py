@@ -2,13 +2,13 @@ import uuid
 
 from langchain_community.vectorstores import FAISS
 from langchain_core.documents import Document
-from langchain_ollama import ChatOllama, OllamaEmbeddings
+from langchain_classic.embeddings import CacheBackedEmbeddings
+from langchain_ollama import ChatOllama
 from sentence_transformers import CrossEncoder
 
 from src.core.exceptions import BadRequestError, ServiceError
 from src.core.paths import paths
 from src.core.settings import settings
-from src.evaluation.testset import get_or_generate_reference_map
 from src.models.generator import generate_answer
 from src.rag.ingestion import chunk_recursively, get_sources, parse_sources
 from src.rag.reranking import rerank_chunks
@@ -22,7 +22,7 @@ class RagService:
         self,
         reranker: CrossEncoder,
         gen_llm: ChatOllama,
-        gen_embeddings: OllamaEmbeddings,
+        gen_embeddings: CacheBackedEmbeddings,
     ):
         self._index: FAISS | None = None
         self._chunks: list[Document] = []
@@ -39,11 +39,19 @@ class RagService:
     def chunks(self) -> list[Document]:
         return self._chunks
 
-    def prepare_index(self, force_rebuild: bool = False):
+    def prepare_index(
+        self,
+        chunk_size: int,
+        chunk_overlap: int,
+        gen_embeddings: CacheBackedEmbeddings | None = None,
+        force_rebuild: bool = False
+    ):
+        embeddings = gen_embeddings or self.gen_embeddings
+
         if not force_rebuild and index_exists():
             index = FAISS.load_local(
                 folder_path=str(paths.service.vectorstore),
-                embeddings=self.gen_embeddings,
+                embeddings=embeddings,
                 allow_dangerous_deserialization=True,
             )
         else:
@@ -60,13 +68,13 @@ class RagService:
 
             chunks = chunk_recursively(
                 pages=pages,
-                chunk_size=settings.chunking.chunk_size,
-                chunk_overlap=settings.chunking.chunk_overlap,
+                chunk_size=chunk_size,
+                chunk_overlap=chunk_overlap,
             )
 
             index = build_index(
                 chunks=chunks,
-                embeddings=self.gen_embeddings
+                embeddings=embeddings,
             )
 
         self._index = index
@@ -74,10 +82,20 @@ class RagService:
 
     def rebuild_index(
         self,
+        chunk_size: int,
+        chunk_overlap: int,
+        gen_embeddings: CacheBackedEmbeddings | None = None,
         force_rebuild: bool = False,
     ):
+        embeddings = gen_embeddings or self.gen_embeddings
+
         try:
-            self.prepare_index(force_rebuild=force_rebuild)
+            self.prepare_index(
+                gen_embeddings=embeddings,
+                chunk_size=chunk_size,
+                chunk_overlap=chunk_overlap,
+                force_rebuild=force_rebuild
+            )
         except ServiceError:
             raise
         except ConnectionError:
@@ -87,20 +105,12 @@ class RagService:
                 code="OLLAMA_UNAVAILABLE",
             )
 
-        if not self.reference_map:
-            reference_map = get_or_generate_reference_map(
-                generator_llm=self.gen_llm,
-                generator_embeddings=self.gen_embeddings,
-                chunks=self._chunks,
-            )
-
-            self.reference_map = reference_map
-
     def run(
         self,
         question: str,
         top_k_retrieve: int,
         top_k_final: int,
+        reasoning: bool | None = None,
         prompt: str | None = None,
     ) -> RagData:
         if self._index is None:
@@ -131,6 +141,7 @@ class RagService:
             query=question,
             reranked_docs=sorted_results,
             prompt=active_prompt,
+            reasoning=reasoning,
         )
 
         return RagData(

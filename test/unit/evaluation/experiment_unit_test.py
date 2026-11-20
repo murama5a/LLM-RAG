@@ -1,13 +1,13 @@
 import pytest
 from unittest.mock import Mock, AsyncMock
 
-from langchain_ollama import ChatOllama, OllamaEmbeddings
+from langchain_classic.embeddings import CacheBackedEmbeddings
+from langchain_ollama import ChatOllama
 from langfuse import Langfuse
 from langfuse._client.datasets import DatasetClient
 from langfuse.api.commons.errors.not_found_error import (
     NotFoundError as LangfuseNotFoundError
 )
-from pandas import DataFrame
 from sentence_transformers import CrossEncoder
 
 from src.core.exceptions import NotFoundError
@@ -30,7 +30,7 @@ def test_get_or_create_dataset_returns_existing_dataset(mocker):
     langfuse_mock.get_dataset.return_value = Mock(spec=DatasetClient)
 
     mock_method = mocker.patch(
-        "src.evaluation.experiments.experiment.load_existing_testset",
+        "src.evaluation.experiments.experiment.load_reference_map",
     )
 
     get_or_create_dataset("definitely_existing_dataset_xyz.csv")
@@ -52,13 +52,14 @@ def test_get_or_create_dataset_returns_created_dataset(mocker):
         return_value=mock_client,
     )
 
-    testset = DataFrame({
-        "user_input": ["question1", "question2", "question3"],
-        "reference": ["reference1", "reference2", "reference3"],
-    })
+    testset = {
+        "question1": "reference1",
+        "question2": "reference2",
+        "question3": "reference3",
+    }
 
     mocker.patch(
-        "src.evaluation.experiments.experiment.load_existing_testset",
+        "src.evaluation.experiments.experiment.load_reference_map",
         return_value=testset
     )
 
@@ -67,12 +68,12 @@ def test_get_or_create_dataset_returns_created_dataset(mocker):
     mock_client.create_dataset.assert_called_once()
     assert mock_client.create_dataset_item.call_count == len(testset)
 
-    for i, row in testset.iterrows():
+    for i, (question, reference) in enumerate(testset.items()):
         call = mock_client.create_dataset_item.call_args_list[i]
 
         assert call.kwargs["dataset_name"] == dataset_name
-        assert call.kwargs["input"] == row["user_input"]
-        assert call.kwargs["expected_output"] == row["reference"]
+        assert call.kwargs["input"] == question
+        assert call.kwargs["expected_output"] == reference
 
 
 def test_get_or_create_dataset_testset_not_exists_returns_not_found(mocker):
@@ -93,7 +94,7 @@ def test_get_or_create_dataset_testset_not_exists_returns_not_found(mocker):
 
     assert error.value.status_code == 404
     assert error.value.detail == (
-        f"Unable to create dataset, testset not found: {dataset_name}"
+        f"testset not found: {dataset_name}"
     )
     assert error.value.code == "TESTSET_NOT_FOUND"
 
@@ -158,7 +159,7 @@ def test_make_rag_task_returns_answer_and_contexts(mocker, prompt):
     mock_service = RagService(
         reranker=Mock(spec=CrossEncoder),
         gen_llm=Mock(spec=ChatOllama),
-        gen_embeddings=Mock(spec=OllamaEmbeddings),
+        gen_embeddings=Mock(spec=CacheBackedEmbeddings),
     )
 
     mock_result = RagData(

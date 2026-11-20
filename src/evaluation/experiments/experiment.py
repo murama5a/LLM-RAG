@@ -1,6 +1,7 @@
 import logging
 from typing import Any
 
+from langchain_ollama import ChatOllama
 from langfuse import Evaluation, get_client
 from langfuse._client.datasets import DatasetClient
 from langfuse.api.commons.errors.not_found_error import (
@@ -8,10 +9,8 @@ from langfuse.api.commons.errors.not_found_error import (
 )
 from ragas.dataset_schema import SingleTurnSample
 
-from src.core.exceptions import NotFoundError
-from src.core.paths import paths
 from src.core.settings import settings
-from src.evaluation.testset.generator import load_existing_testset
+from src.evaluation.testset.generator import load_reference_map
 from src.services.rag.service import RagService
 
 logger = logging.getLogger(__name__)
@@ -27,22 +26,11 @@ def get_or_create_dataset(
     except LangfuseNotFoundError:
         pass
 
-    testset_path = paths.data.test_data / dataset_name
-    testset = load_existing_testset(path=testset_path)
-
-    if testset is None:
-        raise NotFoundError(
-            detail=(
-                f"Unable to create dataset, "
-                f"testset not found: {dataset_name}"),
-            code="TESTSET_NOT_FOUND"
-        )
-
-    reference_map = zip(testset["user_input"], testset["reference"])
+    reference_map = load_reference_map(path=dataset_name)
 
     observer.create_dataset(name=dataset_name)
 
-    for question, reference in reference_map:
+    for question, reference in reference_map.items():
         observer.create_dataset_item(
             dataset_name=dataset_name,
             input=question,
@@ -87,7 +75,11 @@ def make_ragas_evaluator(metric):
     return evaluator
 
 
-def make_rag_task(rag_service: RagService, prompt: str | None):
+def make_rag_task(
+    rag_service: RagService,
+    prompt: str | None,
+    reasoning: bool | None,
+):
     def rag_task(*, item, **kwargs) -> dict[str, Any]:
         question = item.input
 
@@ -95,6 +87,7 @@ def make_rag_task(rag_service: RagService, prompt: str | None):
             question=question,
             top_k_retrieve=settings.retrieval.top_k_retrieve,
             top_k_final=settings.reranking.top_k_final,
+            reasoning=reasoning,
             prompt=prompt,
         )
 

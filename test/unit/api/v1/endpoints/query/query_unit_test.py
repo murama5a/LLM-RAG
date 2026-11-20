@@ -1,7 +1,8 @@
 from unittest.mock import Mock
 
+from langchain_classic.embeddings import CacheBackedEmbeddings
 from langchain_core.documents import Document
-from langchain_ollama import ChatOllama, OllamaEmbeddings
+from langchain_ollama import ChatOllama
 from sentence_transformers import CrossEncoder
 
 from src.api.v1.dto.query import Source
@@ -34,7 +35,7 @@ def test_query_prompt_not_found_returns_404(unit_client, mocker):
     mock_service = RagService(
         reranker=Mock(spec=CrossEncoder),
         gen_llm=Mock(spec=ChatOllama),
-        gen_embeddings=Mock(spec=OllamaEmbeddings),
+        gen_embeddings=Mock(spec=CacheBackedEmbeddings),
     )
 
     mocker.patch.object(mock_service, "_index", return_value=Mock())

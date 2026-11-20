@@ -9,7 +9,14 @@ def test_index_rebuild_rag_service_is_not_ready_returns_503(unit_client):
         get_rag_service
     ] = lambda: None
 
-    response = unit_client.post("/api/v1/index/rebuild")
+    response = unit_client.post(
+        url="/api/v1/index/rebuild",
+        json={
+            "batch_size": 64,
+            "chunk_size": 1000,
+            "chunk_overlap": 200,
+        }
+    )
     assert response.status_code == 503
 
     error = response.json()
@@ -17,6 +24,7 @@ def test_index_rebuild_rag_service_is_not_ready_returns_503(unit_client):
         "RAG service is not ready: LLM/embeddings are unavailable"
     )
     assert error["code"] == "RAG_SERVICE_NOT_READY"
+
 
 def test_index_rebuild_success_returns_200(unit_client):
     mock_service = Mock(spec=RagService)
@@ -26,5 +34,12 @@ def test_index_rebuild_success_returns_200(unit_client):
         get_rag_service
     ] = lambda: mock_service
 
-    response = unit_client.post("/api/v1/index/rebuild")
+    response = unit_client.post(
+        url="/api/v1/index/rebuild",
+        json={
+            "batch_size": 64,
+            "chunk_size": 1000,
+            "chunk_overlap": 200,
+        }
+    )
     assert response.status_code == 200

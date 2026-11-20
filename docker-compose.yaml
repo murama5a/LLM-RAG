@@ -12,4 +12,4 @@ services:
     volumes:
       - ./data:/app/data
       - ./faiss_local:/app/faiss_local
-      - ${HF_CACHE_PATH:-~/.cache/huggingface}:/root/.cache/huggingface
+      - ./.cache:/app/.cache

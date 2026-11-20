@@ -54,7 +54,7 @@ def run_eval(
 
     return EvalResponse(
         request_id=body.request_id,
-        judge_model=settings.evaluation.model,
+        judge_model=settings.llm.evaluation.model,
         evaluated_at=format_datetime(datetime.now(timezone.utc)),
         metrics=build_metrics(scores=eval_data.scores)
     )

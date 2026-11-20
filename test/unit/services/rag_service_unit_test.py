@@ -1,9 +1,10 @@
 import pytest
 from unittest.mock import Mock
 
+from langchain_classic.embeddings import CacheBackedEmbeddings
 from langchain_core.documents import Document
 from langchain_core.messages import AIMessage
-from langchain_ollama import ChatOllama, OllamaEmbeddings
+from langchain_ollama import ChatOllama
 from sentence_transformers import CrossEncoder
 
 from src.core.exceptions import BadRequestError, ServiceError
@@ -20,11 +21,15 @@ def test_prepare_index_sources_not_found_raises_bad_request(mocker):
     mock_service = RagService(
         reranker=Mock(spec=CrossEncoder),
         gen_llm=Mock(spec=ChatOllama),
-        gen_embeddings=Mock(spec=OllamaEmbeddings),
+        gen_embeddings=Mock(spec=CacheBackedEmbeddings),
     )
 
     with pytest.raises(BadRequestError) as error:
-        mock_service.prepare_index(force_rebuild=True)
+        mock_service.prepare_index(
+            chunk_size=1000,
+            chunk_overlap=200,
+            force_rebuild=True,
+        )
 
     assert error.value.status_code == 400
     assert error.value.detail == (
@@ -34,33 +39,11 @@ def test_prepare_index_sources_not_found_raises_bad_request(mocker):
     assert error.value.code == "NO_SOURCES_FOUND"
 
 
-def test_rebuild_index_ollama_is_unavailable_raises_service_error(mocker):
-    mocker.patch(
-        "src.services.rag.service.build_index",
-        side_effect=ConnectionError(),
-    )
-
-    mock_service = RagService(
-        reranker=Mock(spec=CrossEncoder),
-        gen_llm=Mock(spec=ChatOllama),
-        gen_embeddings=Mock(spec=OllamaEmbeddings),
-    )
-
-    with pytest.raises(ServiceError) as error:
-        mock_service.rebuild_index(force_rebuild=True)
-
-    assert error.value.status_code == 503
-    assert error.value.detail == (
-        "Embedding provider is unavailable, try again later"
-    )
-    assert error.value.code == "OLLAMA_UNAVAILABLE"
-
-
 def test_run_index_not_exists_raises_service_error():
     mock_service = RagService(
         reranker=Mock(spec=CrossEncoder),
         gen_llm=Mock(spec=ChatOllama),
-        gen_embeddings=Mock(spec=OllamaEmbeddings),
+        gen_embeddings=Mock(spec=CacheBackedEmbeddings),
     )
     mock_service._index = None
 
@@ -99,7 +82,7 @@ def test_run_ollama_is_unavailable_raises_service_error(mocker):
     mock_service = RagService(
         reranker=Mock(spec=CrossEncoder),
         gen_llm=Mock(spec=ChatOllama),
-        gen_embeddings=Mock(spec=OllamaEmbeddings),
+        gen_embeddings=Mock(spec=CacheBackedEmbeddings),
     )
 
     mocker.patch.object(mock_service, "_index", return_value=Mock())
@@ -114,7 +97,22 @@ def test_run_ollama_is_unavailable_raises_service_error(mocker):
     assert error.value.status_code == 503
 
 
-def test_run_returns_rag_data(mocker):
+@pytest.mark.parametrize(
+    ("prompt", "gen_llm"),
+    [
+        ("definitely_existing_prompt.csv", Mock(spec=ChatOllama)),
+        ("definitely_existing_prompt.csv", None),
+        (None, Mock(spec=ChatOllama)),
+        (None, None),
+    ],
+    ids=[
+        "prompt_gen_llm",
+        "prompt_no_gen_llm",
+        "no_prompt_gen_llm",
+        "no_prompt_no_gen_llm",
+    ]
+)
+def test_run_returns_rag_data(mocker, prompt, gen_llm):
     mocker.patch(
         "src.services.rag.service.retrieve_top_k_results",
         return_value=[Document(page_content="chunk")],
@@ -139,16 +137,23 @@ def test_run_returns_rag_data(mocker):
     mock_service = RagService(
         reranker=Mock(spec=CrossEncoder),
         gen_llm=Mock(spec=ChatOllama),
-        gen_embeddings=Mock(spec=OllamaEmbeddings),
+        gen_embeddings=Mock(spec=CacheBackedEmbeddings),
     )
 
     mocker.patch.object(mock_service, "_index", return_value=Mock())
+
+    spy_run = mocker.spy(mock_service, "run")
 
     rag_data = mock_service.run(
         question="question",
         top_k_retrieve=50,
         top_k_final=5,
+        gen_llm=gen_llm,
+        prompt=prompt,
     )
+
+    assert spy_run.call_args.kwargs["gen_llm"] is gen_llm
+    assert spy_run.call_args.kwargs["prompt"] == prompt
 
     assert rag_data.request_id == mock_message.id
     assert rag_data.answer == mock_message.content

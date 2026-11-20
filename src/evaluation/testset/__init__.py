@@ -1,3 +1,9 @@
-from src.evaluation.testset.generator import get_or_generate_reference_map
+from src.evaluation.testset.generator import (
+    generate_reference_map,
+    load_reference_map,
+)
 
-__all__ = ["get_or_generate_reference_map"]
+__all__ = [
+    "generate_reference_map",
+    "load_reference_map",
+]

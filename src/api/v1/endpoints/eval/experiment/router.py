@@ -11,6 +11,7 @@ from src.api.v1.dto.eval import (
 from src.core.dependencies import get_experiment_service
 from src.core.exceptions import ServiceError
 from src.core.settings import settings
+from src.models.llm_client import create_gen_llm
 from src.services.eval.experiment.service import ExperimentService
 from src.utils.formatting import format_datetime
 
@@ -47,6 +48,7 @@ def run_experiment(
             dataset_name=dataset_name,
             requested_metrics=body.metrics,
             prompt=body.prompt,
+            reasoning=body.reasoning,
         )
     except ServiceError:
         raise

@@ -2,6 +2,7 @@ venv/
 .venv/
 __pycache__/
 .mypy_cache/
+.cache/
 .pytest_cache/
 data/
 faiss_local/
