@@ -1,0 +1,172 @@
+import logging
+from importlib.metadata import version
+
+from langchain_classic.embeddings import CacheBackedEmbeddings
+from langchain_community.vectorstores import FAISS
+from langchain_core.documents import Document
+
+from src.core.exceptions import ServiceError
+from src.core.paths import paths
+from src.services.ingestion.service import IngestionService
+from src.services.model_registry.service import ModelRegistryService
+from src.services.vectorstore.schemas import VectorstoreData, VectorstoreInfo
+
+logger = logging.getLogger(__name__)
+
+
+class VectorstoreService:
+    def __init__(
+        self,
+        ingestion_service: IngestionService,
+        model_registry_service: ModelRegistryService,
+    ):
+        self._index: FAISS | None = None
+        self.ingestion_service: IngestionService = ingestion_service
+        self.model_registry_service: ModelRegistryService = model_registry_service
+
+    @property
+    def index(self) -> FAISS:
+        if self._index is None:
+            raise ServiceError(
+                status_code=503,
+                detail="Index is not loaded",
+                code="INDEX_NOT_LOADED",
+            )
+        return self._index
+
+    def _get_version(self) -> str:
+        try:
+            return version("faiss-cpu")
+        except Exception as error:
+            logger.warning("Failed to get index version: %s", error)
+            return "unknown"
+
+    def _index_exists(self) -> bool:
+        return (
+            paths.service.index_file.exists()
+            and paths.service.pkl_file.exists()
+        )
+
+    def _construct_index(
+        self,
+        chunks: list[Document],
+        generation_embeddings: CacheBackedEmbeddings,
+    ) -> FAISS:
+        try:
+            index = FAISS.from_documents(
+                documents=chunks,
+                embedding=generation_embeddings,
+            )
+        except ConnectionError:
+            raise
+        except Exception as error:
+            logger.warning("Failed to build index: %s", error)
+
+            raise ServiceError(
+                status_code=503,
+                detail="unable to build the index, "
+                "try to change chunking settings or load another docs",
+                code="INDEX_NOT_BUILT",
+            )
+
+        index.save_local(folder_path=str(paths.service.vectorstore))
+
+        return index
+
+    def get_index_chunks(self) -> list[Document]:
+        if self._index is not None:
+            ids = list(self._index.index_to_docstore_id.values())
+            docs = self._index.get_by_ids(ids)
+            return [doc for doc in docs if doc is not None]
+        return []
+
+    def load_index(self) -> None:
+        generation_embeddings = (
+            self.model_registry_service.generation_embeddings
+        )
+
+        if generation_embeddings is None:
+            raise ServiceError(
+                503,
+                "generation embeddings are unavailable",
+                "GENERATION_EMBEDDINGS_NOT_READY",
+            )
+        if not self._index_exists():
+            raise ServiceError(
+                status_code=503,
+                detail="index not exists, rebuild is required",
+                code="INDEX_NOT_EXISTS",
+            )
+
+        try:
+            index = FAISS.load_local(
+                folder_path=str(paths.service.vectorstore),
+                embeddings=generation_embeddings,
+                allow_dangerous_deserialization=True,
+            )
+        except Exception as error:
+            logger.warning(
+                "Failed to load index: %s", error)
+
+            raise ServiceError(
+                status_code=503,
+                detail="unable to load index, rebuild is required",
+                code="INDEX_NOT_LOADED",
+            )
+
+        self._index = index
+
+    def build_index(
+        self,
+        chunk_size: int,
+        chunk_overlap: int,
+        batch_size: int | None = None,
+    ) -> VectorstoreData:
+        generation_embeddings = (
+            self.model_registry_service.generation_embeddings
+            if batch_size is None
+            else self.model_registry_service.create_generation_embeddings(
+                batch_size=batch_size,
+            ))
+
+        if generation_embeddings is None:
+            raise ServiceError(
+                503,
+                "generation embeddings are unavailable",
+                "GENERATION_EMBEDDINGS_NOT_READY",
+            )
+
+        try:
+            ingestion_data = self.ingestion_service.load_and_chunk_sources(
+                chunk_size=chunk_size,
+                chunk_overlap=chunk_overlap,
+            )
+
+            index = self._construct_index(
+                chunks=ingestion_data.chunks,
+                generation_embeddings=generation_embeddings,
+            )
+        except ServiceError:
+            raise
+        except ConnectionError:
+            raise ServiceError(
+                status_code=503,
+                detail="embeddings provider is unavailable",
+                code="OLLAMA_UNAVAILABLE",
+            )
+
+        self._index = index
+
+        return VectorstoreData(
+            index=index,
+            ingestion_data=ingestion_data,
+        )
+
+    def info(self) -> VectorstoreInfo:
+        return VectorstoreInfo(
+            type="FAISS",
+            version=self._get_version(),
+            index_exists=self._index_exists(),
+            index_is_loaded=self._index is not None,
+            total_chunks=len(self.get_index_chunks()),
+        )
