@@ -34,15 +34,5 @@ def unit_client():
 @pytest.fixture(autouse=True)
 def clear_overrides():
     app.dependency_overrides.clear()
-    app.state.eval_buffer = {}
-    app.state.rag_service = None
-    app.state.eval_service = None
-    app.state.experiment_service = None
-
     yield
-
     app.dependency_overrides.clear()
-    app.state.eval_buffer = {}
-    app.state.rag_service = None
-    app.state.eval_service = None
-    app.state.experiment_service = None
