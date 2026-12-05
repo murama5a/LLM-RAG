@@ -1,4 +1,4 @@
-from src.api.v1.dto.eval import EvalMetrics
+from src.api.v1.dto.evaluation import EvalMetrics
 
 
 def build_metrics(scores: dict[str, float]) -> EvalMetrics:

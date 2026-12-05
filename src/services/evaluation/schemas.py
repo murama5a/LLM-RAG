@@ -2,6 +2,6 @@ from dataclasses import dataclass
 
 
 @dataclass
-class EvalData:
+class EvaluationData:
     scores: dict[str, float]
     trace_id: str

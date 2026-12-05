@@ -3,18 +3,27 @@ from unittest.mock import Mock
 
 from langchain_huggingface import HuggingFaceEmbeddings
 from langchain_ollama import ChatOllama
-from ragas import SingleTurnSample
 from ragas.embeddings.base import LangchainEmbeddingsWrapper
 from ragas.llms.base import LangchainLLMWrapper
+from ragas.metrics import (
+    Faithfulness,
+    LLMContextPrecisionWithReference,
+    LLMContextRecall,
+    ResponseRelevancy,
+)
 from ragas.metrics.base import MetricWithEmbeddings, MetricWithLLM
 
 from src.core.exceptions import BadRequestError
-from src.evaluation.evaluator import (
-    evaluate_answer,
-    get_metrics,
-    get_scores,
-    RAGAS_METRICS,
-)
+from src.utils.ragas import build_metrics
+
+RAGAS_METRICS = {
+    "faithfulness": Faithfulness,
+    "llm_context_precision_with_reference": (
+        LLMContextPrecisionWithReference
+    ),
+    "context_recall": LLMContextRecall,
+    "answer_relevancy": ResponseRelevancy,
+}
 
 
 @pytest.mark.parametrize(
@@ -22,7 +31,7 @@ from src.evaluation.evaluator import (
     [
         (["context_recall", "faithfulness"], 2),
         (["answer_relevancy", "answer_relevancy"], 1),
-        (None, len(RAGAS_METRICS))
+        (None, len(RAGAS_METRICS)),
     ],
     ids=[
         "different_metric_names",
@@ -34,7 +43,7 @@ def test_get_metrics_returns_metrics(metrics, metrics_count):
     mock_llm = Mock(spec=ChatOllama)
     mock_embeddings = Mock(spec=HuggingFaceEmbeddings)
 
-    result = get_metrics(
+    result = build_metrics(
         eval_llm=mock_llm,
         eval_embeddings=mock_embeddings,
         requested_metrics=metrics,
@@ -58,7 +67,7 @@ def test_get_metrics_invalid_metrics_data_returns_400():
     mock_embeddings = Mock(spec=HuggingFaceEmbeddings)
 
     with pytest.raises(BadRequestError) as error:
-        get_metrics(
+        build_metrics(
             eval_llm=mock_llm,
             eval_embeddings=mock_embeddings,
             requested_metrics=invalid_metrics,
@@ -69,65 +78,3 @@ def test_get_metrics_invalid_metrics_data_returns_400():
 
     for metric in invalid_metrics:
         assert metric in error.value.detail
-
-
-def test_get_scores_returns_scores():
-    metrics = [Mock()]
-
-    metrics[0].name = "faithfulness"
-    metrics[0].single_turn_score.return_value = 0.7
-
-    eval_data = SingleTurnSample(
-        user_input="question",
-        response="answer",
-        retrieved_contexts=["ctx1", "ctx2"],
-        reference="answer"
-    )
-
-    scores = get_scores(eval_data=eval_data, metrics=metrics)
-
-    assert scores == {"faithfulness": 0.7}
-
-
-def test_evaluate_answer_returns_scores(mocker):
-    metrics = ["context_recall", "answer_relevancy"]
-
-    mock_llm = Mock(spec=ChatOllama)
-    mock_llm.model = "model_name"
-
-    mock_embeddings = Mock(spec=HuggingFaceEmbeddings)
-    mock_embeddings.model_name = "model_name"
-
-    eval_data = SingleTurnSample(
-        user_input="question",
-        response="answer",
-        retrieved_contexts=["ctx1", "ctx2"],
-        reference="answer"
-    )
-
-    mock_get_scores = mocker.patch(
-        "src.evaluation.evaluator.get_scores",
-        return_value={
-            "context_recall": 0.7,
-            "answer_relevancy": 0.9,
-        },
-    )
-
-    scores = evaluate_answer(
-        evaluator_llm=mock_llm,
-        evaluator_embeddings=mock_embeddings,
-        required_metrics=metrics,
-        eval_data=eval_data,
-    )
-
-    assert len(scores) > 0
-
-    for score_name, score_value in scores.items():
-        assert score_name in RAGAS_METRICS.keys()
-        assert isinstance(score_value, float)
-
-    mock_get_scores.assert_called_once()
-    call_args = mock_get_scores.call_args
-
-    assert call_args.kwargs["eval_data"] == eval_data
-    assert len(call_args.kwargs["metrics"]) == 2
