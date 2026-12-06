@@ -6,6 +6,7 @@ from ragas import SingleTurnSample
 from ragas.testset import TestsetGenerator, Testset, TestsetSample
 
 from src.core.exceptions import BadRequestError, ServiceError
+from src.core.paths import paths
 from src.services.model_registry.service import ModelRegistryService
 from src.services.testset.service import TestsetService
 from src.services.vectorstore.service import VectorstoreService
@@ -124,3 +125,113 @@ def test_save_testset_returns_reference_map(tmp_path):
 
     assert reference_map is not None
     assert reference_map.get(user_input) == reference
+
+
+def test_generate_reference_map_index_not_loaded_raises_service_error(
+    mocker,
+    tmp_path,
+):
+    mocker.patch.object(paths.data, "test_data", tmp_path)
+
+    vectorstore = Mock(spec=VectorstoreService)
+    vectorstore.get_index_chunks.return_value = []
+
+    service = TestsetService(
+        model_registry_service=Mock(spec=ModelRegistryService),
+        vectorstore_service=vectorstore,
+    )
+
+    with pytest.raises(ServiceError) as error:
+        service.generate_reference_map(
+            path="test_data.csv",
+            chunks_range=200,
+            testset_size=10,
+        )
+
+    assert error.value.status_code == 503
+    assert error.value.detail == "index not loaded"
+    assert error.value.code == "INDEX_NOT_LOADED"
+
+
+def test_generate_reference_map_testset_exists_returns_bad_request(
+    mocker,
+    tmp_path,
+):
+    mocker.patch.object(paths.data, "test_data", tmp_path)
+
+    testset_name = "definitely_existing_testset_xyz.csv"
+    (tmp_path / testset_name).touch()
+
+    vectorstore = Mock(spec=VectorstoreService)
+    vectorstore.get_index_chunks.return_value = [
+        Document(page_content="content_a"),
+        Document(page_content="content_b"),
+    ]
+
+    service = TestsetService(
+        model_registry_service=Mock(spec=ModelRegistryService),
+        vectorstore_service=vectorstore,
+    )
+
+    with pytest.raises(BadRequestError) as error:
+        service.generate_reference_map(
+            path=testset_name,
+            chunks_range=200,
+            testset_size=10,
+        )
+
+    assert error.value.status_code == 400
+    assert error.value.detail == f"testset already exists: {testset_name}"
+    assert error.value.code == "TESTSET_ALREADY_EXISTS"
+
+
+def test_generate_reference_map_llm_is_not_ready_raises_service_error(
+    mocker,
+    tmp_path,
+):
+    mocker.patch.object(paths.data, "test_data", tmp_path)
+
+    model_registry = Mock(spec=ModelRegistryService)
+    model_registry.generation_llm = None
+
+    service = TestsetService(
+        model_registry_service=model_registry,
+        vectorstore_service=Mock(spec=VectorstoreService),
+    )
+
+    with pytest.raises(ServiceError) as error:
+        service.generate_reference_map(
+            path="definitely_not_existing_testset_xyz.csv",
+            chunks_range=200,
+            testset_size=10,
+        )
+
+    assert error.value.status_code == 503
+    assert error.value.detail == "generation LLM is unavailable"
+    assert error.value.code == "GENERATION_LLM_NOT_READY"
+
+
+def test_generate_reference_map_embeddigs_are_not_ready_raises_service_error(
+    mocker,
+    tmp_path,
+):
+    mocker.patch.object(paths.data, "test_data", tmp_path)
+
+    model_registry = Mock(spec=ModelRegistryService)
+    model_registry.generation_embeddings = None
+
+    service = TestsetService(
+        model_registry_service=model_registry,
+        vectorstore_service=Mock(spec=VectorstoreService),
+    )
+
+    with pytest.raises(ServiceError) as error:
+        service.generate_reference_map(
+            path="definitely_not_existing_testset_xyz.csv",
+            chunks_range=200,
+            testset_size=10,
+        )
+
+    assert error.value.status_code == 503
+    assert error.value.detail == "generation embeddings are unavailable"
+    assert error.value.code == "GENERATION_EMBEDDINGS_NOT_READY"

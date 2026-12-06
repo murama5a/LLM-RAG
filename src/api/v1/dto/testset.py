@@ -10,3 +10,4 @@ class TestsetGenerateRequest(BaseModel):
 class TestsetGenerateResponse(BaseModel):
     status: str
     created_at: str
+    testset_name: str

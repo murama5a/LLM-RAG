@@ -115,7 +115,7 @@ class TestsetService:
         if testset_path.exists():
             raise BadRequestError(
                 detail=f"testset already exists: {path}",
-                code="TESTSET_NOT_CREATED",
+                code="TESTSET_ALREADY_EXISTS",
             )
 
         generation_llm = self.model_registry_service.generation_llm

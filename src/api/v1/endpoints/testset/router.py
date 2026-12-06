@@ -35,4 +35,5 @@ def generate_testset(
     return TestsetGenerateResponse(
         status="created",
         created_at=format_datetime(datetime.now(timezone.utc)),
+        testset_name=body.testset_name,
     )
