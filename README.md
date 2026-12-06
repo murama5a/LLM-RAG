@@ -1,5 +1,5 @@
 # RAG Knowledge Assistant Service
-RAG Knowledge Assistant Service - сервис для поиска информации по документам с eval и observability. 
+RAG Knowledge Assistant Service - сервис для поиска информации по документам с evaluation и observability. 
 Сервис отвечает на вопросы по загруженным документам, не выдумывая факты: ответ строится только на найденных фрагментах, а качество ответов измеряется через RAGAS.
 
 Сервис содержит в себе:
@@ -9,17 +9,18 @@ RAG Knowledge Assistant Service - сервис для поиска информ�
 
 RAG построен по следующей схеме:
 ```text
-loader → chunker → embeddings → vectorstore → retriever → reranker → generator → evaluator
+documents → ingestion (load + chunk) → vectorstore (embeddings + FAISS) → retrieval (top-k + reranking) → generation (LLM) → evaluation (RAGAS)
 ```
-
-**Loader**: отвечает за загрузку документов в форматах PDF/TXT/MD, возвращает список загруженных документов. \
-**Chunker**: разбивает загруженные документы на куски при помощи `RecursiveCharacterTextSplitter` с указанными значениями `chunk_size` и `chunk_overlap` \
-**Embeddings**: `nomic-embed-text` для индексации документов (с префиксами `search_document:` / `search_query:`) и `BAAI/bge-m3` для оценки ответов в RAGAS \
-**Vectorstore**: создает/загружает имеющееся векторное хранилище FAISS \
-**Retriever**: реализует top-k поиск кандидатов \
-**Reranker**: пересортировывает кандидатов вторым более точным проходом \
-**Generator**: генерирует финальный ответ на основе контекста \
-**Evaluator**: производит оценку ответа при помощи RAGAS на основе подготовленного тестового набора, также позволяет автоматически сгенерировать тестовый набор на основе загруженных документов
+#### Сервисы:
+- **ingestion**: загрузка документов в форматах PDF/TXT/MD, нарезка на чанки с указанными значениями `chunk_size` и `chunk_overlap` \
+- **vectorstore**: построение/загрузка векторного хранилища FAISS \
+- **retrieval**: top-k поиск кандидатов, пересортировка кандидатов вторым более точным проходом \
+- **generation**: генерирация финального ответа по контексту \
+- **evaluation**: оценка ответа при помощи RAGAS на основе подготовленного тестового набора
+- **experiment**: запуск эксперимента Langfuse для оценки работы RAG на основе тестового набора
+- **model registry**: конфигурация LLM, эмбеддингов, reranker; предоставляет модели остальным сервисам
+- **evaluation buffer**: буффер для передачи оцениваемых данных из generation в evaluation
+- **testset**: генерация тестового набора на основе чанков загруженного индекса
 
 ## Содержание
 - [Технологии](#технологии)
@@ -49,8 +50,8 @@ loader → chunker → embeddings → vectorstore → retriever → reranker →
     ollama pull qwen3:8b
     ollama pull qwen2.5:14b
     ollama pull nomic-embed-text 
-    ollama pull bge-m3
     ```
+    > модель BAAI/bge-m3 скачается автоматически при первом запуске 
 
 2. Создайте виртуальное окружение в папке вашего проекта:
     - Linux / macOS:
@@ -96,7 +97,6 @@ OLLAMA_BASE_URL="http://host.docker.internal:11434"
 
 #huggingface
 HF_TOKEN="your_huggingface_token"
-HF_CACHE_PATH="your_custom_path_to_huggingface_cache"
 
 #langfuse
 LANGFUSE_SECRET_KEY="your_secret_key"
@@ -108,19 +108,12 @@ LANGFUSE_TIMEOUT=2
 ACTIVE_PROMPT="chat.yaml"
 ```
 Конфигурационный файл **обязательно** должен содержать следующие поля:
- - `OLLAMA_BASE_URL`: необходимо для запуска сервиса из docker-контейнера (для локальных запусков можно исключить из конфига)
+ - `OLLAMA_BASE_URL`: необходимо для запуска сервиса из docker-контейнера (для локальных запусков можно исключить из конфига, будет использоваться дефолтное значение из `settings`)
  - `LANGFUSE_SECRET_KEY`, `LANGFUSE_PUBLIC_KEY`, `LANGFUSE_BASE_URL`, `LANGFUSE_TIMEOUT`: необходимы для работы Langfuse
  > Для Langfuse SDK v5 используется `LANGFUSE_BASE_URL` (параметр `LANGFUSE_HOST` можно не указывать, начиная с Langfuse SDK v4). Для облачной версии - https://cloud.langfuse.com, для self-hosted — адрес вашего хоста \
  > `LANGFUSE_TIMEOUT` — таймаут (в секундах) для `auth_check()` в `/health`. Если Langfuse недоступен, healthcheck не будет висеть дольше указанного времени
  - `ACTIVE_PROMPT`: необходимо для генеративной LLM
  - `HF_TOKEN`: необходим для доступа к ресурсам платформы Hugging Face
-
- **Опционально:**
- - `HF_CACHE_PATH`: если не указать - кэш будет подтягиваться из директории по умолчанию
- > Путь предпочтительно указывать в формате `bash`, пример:
- > - Windows (Docker Desktop): `HF_CACHE_PATH="/d/dev/.cache/huggingface"`
- > - Linux/macOS: `HF_CACHE_PATH="/home/user/.cache/huggingface"`
-
 
 ## Запуск
 
@@ -155,93 +148,73 @@ curl http://127.0.0.1:8000/api/v1/health
     "version": "1.0.0",
     "environment": "dev",
     "services": {
-        "rag": {
-            "type": "RagService",
+        "ingestion": {
+            "type": "service",
             "version": "1.0.0",
-            "status": "healthy"
+            "status": "healthy",
+            "details": {
+                "supported_formats": [
+                    ".txt",
+                    ".md",
+                    ".pdf"
+                ],
+                "total_available": 1,
+                "available_sources": [
+                    "progit-old.pdf"
+                ]
+            }
         },
         "vectorstore": {
             "type": "FAISS",
             "version": "1.15.1",
             "status": "healthy",
             "details": {
-                "sources_provided": 1,
-                "index_chunks": 5
+                "index_chunks": 1296
+            }
+        },
+        "model_registry": {
+            "type": "service",
+            "version": "1.0.0",
+            "status": "healthy",
+            "details": {
+                "generation_llm": {
+                    "model": "qwen3:8b",
+                    "family": "qwen3",
+                    "parameter_size": "8.2B",
+                    "quantization_level": "Q4_K_M"
+                },
+                "evaluation_llm": {
+                    "model": "qwen2.5:14b",
+                    "family": "qwen2",
+                    "parameter_size": "14.8B",
+                    "quantization_level": "Q4_K_M"
+                },
+                "generation_embeddings": {
+                    "model": "nomic-embed-text",
+                    "family": "nomic-bert",
+                    "parameter_size": "137M",
+                    "quantization_level": "F16"
+                },
+                "evaluation_embeddings": {
+                    "model": "BAAI/bge-m3",
+                    "family": "SentenceTransformer",
+                    "embedding_dimension": 1024,
+                    "max_seq_length": 8192,
+                    "device": "cpu"
+                },
+                "reranker": {
+                    "model": "cross-encoder/ms-marco-MiniLM-L-6-v2",
+                    "details": {
+                        "max_length": 512,
+                        "device": "cpu"
+                    }
+                }
             }
         },
         "observer": {
             "type": "Langfuse",
             "version": "5.0.4",
             "status": "healthy"
-        },
-        "generation_llm": {
-            "type": "qwen3",
-            "version": "qwen3:8b",
-            "status": "healthy",
-            "details": {
-                "parent_model": "",
-                "format": "gguf",
-                "family": "qwen3",
-                "families": [
-                    "qwen3"
-                ],
-                "parameter_size": "8.2B",
-                "quantization_level": "Q4_K_M"
-            }
-        },
-        "evaluation_llm": {
-            "type": "qwen2",
-            "version": "qwen2.5:14b",
-            "status": "healthy",
-            "details": {
-                "parent_model": "",
-                "format": "gguf",
-                "family": "qwen2",
-                "families": [
-                    "qwen2"
-                ],
-                "parameter_size": "14.8B",
-                "quantization_level": "Q4_K_M"
-            }
-        },
-        "generation_embeddings": {
-            "type": "nomic-bert",
-            "version": "nomic-embed-text",
-            "status": "healthy",
-            "details": {
-                "parent_model": "",
-                "format": "gguf",
-                "family": "nomic-bert",
-                "families": [
-                    "nomic-bert"
-                ],
-                "parameter_size": "137M",
-                "quantization_level": "F16"
-            }
-        },
-        "evaluation_embeddings": {
-            "type": "SentenceTransformer",
-            "version": "BAAI/bge-m3",
-            "status": "healthy",
-            "details": {
-                "embedding_dimension": 1024,
-                "max_seq_length": 8192,
-                "device": "cpu"
-            }
-        },
-        "cross_encoder": {
-            "type": "CrossEncoder",
-            "version": "cross-encoder/ms-marco-MiniLM-L-6-v2",
-            "status": "healthy",
-            "details": {
-                "num_labels": 1,
-                "max_length": 512,
-                "device": "cpu",
-                "activation_fn": "Identity",
-                "modalities": [
-                    "text"
-                ]
-            }
         }
     }
 }
@@ -254,94 +227,71 @@ curl http://127.0.0.1:8000/api/v1/health
     "version": "1.0.0",
     "environment": "dev",
     "services": {
-        "rag": {
-            "type": "RagService",
+        "ingestion": {
+            "type": "service",
             "version": "1.0.0",
-            "status": "healthy"
+            "status": "healthy",
+            "details": {
+                "supported_formats": [
+                    ".txt",
+                    ".md",
+                    ".pdf"
+                ],
+                "total_available": 0
+            }
         },
         "vectorstore": {
             "type": "FAISS",
             "version": "1.15.1",
             "status": "degraded",
             "details": {
-                "sources_provided": 0,
-                "index_chunks": 5
+                "index_chunks": 1296
             },
             "description": "warning: index loaded, but sources not found, index rebuild is not available"
+        },
+        "model_registry": {
+            "type": "service",
+            "version": "1.0.0",
+            "status": "healthy",
+            "details": {
+                "generation_llm": {
+                    "model": "qwen3:8b",
+                    "family": "qwen3",
+                    "parameter_size": "8.2B",
+                    "quantization_level": "Q4_K_M"
+                },
+                "evaluation_llm": {
+                    "model": "qwen2.5:14b",
+                    "family": "qwen2",
+                    "parameter_size": "14.8B",
+                    "quantization_level": "Q4_K_M"
+                },
+                "generation_embeddings": {
+                    "model": "nomic-embed-text",
+                    "family": "nomic-bert",
+                    "parameter_size": "137M",
+                    "quantization_level": "F16"
+                },
+                "evaluation_embeddings": {
+                    "model": "BAAI/bge-m3",
+                    "family": "SentenceTransformer",
+                    "embedding_dimension": 1024,
+                    "max_seq_length": 8192,
+                    "device": "cpu"
+                },
+                "reranker": {
+                    "model": "cross-encoder/ms-marco-MiniLM-L-6-v2",
+                    "details": {
+                        "max_length": 512,
+                        "device": "cpu"
+                    }
+                }
+            }
         },
         "observer": {
             "type": "Langfuse",
             "version": "5.0.4",
             "status": "healthy"
-        },
-        "generation_llm": {
-            "type": "qwen3",
-            "version": "qwen3:8b",
-            "status": "healthy",
-            "details": {
-                "parent_model": "",
-                "format": "gguf",
-                "family": "qwen3",
-                "families": [
-                    "qwen3"
-                ],
-                "parameter_size": "8.2B",
-                "quantization_level": "Q4_K_M"
-            }
-        },
-        "evaluation_llm": {
-            "type": "qwen2",
-            "version": "qwen2.5:14b",
-            "status": "healthy",
-            "details": {
-                "parent_model": "",
-                "format": "gguf",
-                "family": "qwen2",
-                "families": [
-                    "qwen2"
-                ],
-                "parameter_size": "14.8B",
-                "quantization_level": "Q4_K_M"
-            }
-        },
-        "generation_embeddings": {
-            "type": "nomic-bert",
-            "version": "nomic-embed-text",
-            "status": "healthy",
-            "details": {
-                "parent_model": "",
-                "format": "gguf",
-                "family": "nomic-bert",
-                "families": [
-                    "nomic-bert"
-                ],
-                "parameter_size": "137M",
-                "quantization_level": "F16"
-            }
-        },
-        "evaluation_embeddings": {
-            "type": "SentenceTransformer",
-            "version": "BAAI/bge-m3",
-            "status": "healthy",
-            "details": {
-                "embedding_dimension": 1024,
-                "max_seq_length": 8192,
-                "device": "cpu"
-            }
-        },
-        "cross_encoder": {
-            "type": "CrossEncoder",
-            "version": "cross-encoder/ms-marco-MiniLM-L-6-v2",
-            "status": "healthy",
-            "details": {
-                "num_labels": 1,
-                "max_length": 512,
-                "device": "cpu",
-                "activation_fn": "Identity",
-                "modalities": [
-                    "text"
-                ]
-            }
         }
     }
 }
@@ -354,66 +304,59 @@ curl http://127.0.0.1:8000/api/v1/health
     "version": "1.0.0",
     "environment": "dev",
     "services": {
-        "rag": {
-            "type": "RagService",
+        "ingestion": {
+            "type": "service",
             "version": "1.0.0",
-            "status": "healthy"
+            "status": "healthy",
+            "details": {
+                "supported_formats": [
+                    ".pdf",
+                    ".md",
+                    ".txt"
+                ],
+                "total_available": 1,
+                "available_sources": [
+                    "progit-old.pdf"
+                ]
+            }
         },
         "vectorstore": {
             "type": "FAISS",
             "version": "1.15.1",
-            "status": "healthy",
+            "status": "unhealthy",
             "details": {
-                "sources_provided": 1,
-                "index_chunks": 5
+                "index_chunks": 0
+            },
+            "description": "index not loaded, rebuild required"
+        },
+        "model_registry": {
+            "type": "service",
+            "version": "1.0.0",
+            "status": "degraded",
+            "details": {
+                "generation_llm": "unable to fetch data",
+                "evaluation_llm": "unable to fetch data",
+                "generation_embeddings": "unable to fetch data",
+                "evaluation_embeddings": {
+                    "model": "BAAI/bge-m3",
+                    "family": "SentenceTransformer",
+                    "embedding_dimension": 1024,
+                    "max_seq_length": 8192,
+                    "device": "cpu"
+                },
+                "reranker": {
+                    "model": "cross-encoder/ms-marco-MiniLM-L-6-v2",
+                    "details": {
+                        "max_length": 512,
+                        "device": "cpu"
+                    }
+                }
             }
         },
         "observer": {
             "type": "Langfuse",
             "version": "5.0.4",
             "status": "healthy"
-        },
-        "generation_llm": {
-            "type": "unknown",
-            "version": "unknown",
-            "status": "unhealthy",
-            "description": "Failed to connect to Ollama. Please check that Ollama is downloaded, running and accessible. https://ollama.com/download"
-        },
-        "evaluation_llm": {
-            "type": "unknown",
-            "version": "unknown",
-            "status": "unhealthy",
-            "description": "Failed to connect to Ollama. Please check that Ollama is downloaded, running and accessible. https://ollama.com/download"
-        },
-        "generation_embeddings": {
-            "type": "unknown",
-            "version": "unknown",
-            "status": "unhealthy",
-            "description": "Failed to connect to Ollama. Please check that Ollama is downloaded, running and accessible. https://ollama.com/download"
-        },
-        "evaluation_embeddings": {
-            "type": "SentenceTransformer",
-            "version": "BAAI/bge-m3",
-            "status": "healthy",
-            "details": {
-                "embedding_dimension": 1024,
-                "max_seq_length": 8192,
-                "device": "cpu"
-            }
-        },
-        "cross_encoder": {
-            "type": "CrossEncoder",
-            "version": "cross-encoder/ms-marco-MiniLM-L-6-v2",
-            "status": "healthy",
-            "details": {
-                "num_labels": 1,
-                "max_length": 512,
-                "device": "cpu",
-                "activation_fn": "Identity",
-                "modalities": [
-                    "text"
-                ]
-            }
         }
     }
 }
@@ -424,22 +367,42 @@ curl http://127.0.0.1:8000/api/v1/health
 
 #### Пример запроса (cURL):
 ```bash
-curl -X POST http://127.0.0.1:8000/api/v1/index/rebuild
+curl -X POST http://127.0.0.1:8000/api/v1/index/rebuild \
+  -H "Content-Type: application/json" \
+  -d '{
+        "batch_size": 64,
+        "chunk_size": 1000,
+        "chunk_overlap": 200
+      }'
 ```
+
+> **CMD (Windows):** используйте экранирование `\"` или сохраните тело в файл и передайте через `-d @body.json` \
+> **Git Bash (Windows):** если возникают проблемы с кодировкой, используйте файл: `curl -X POST ... -d @body.json`
+
+
+Параметры `batch_size`, `chunk_size` и `chunk_overlap` являются необязательными, поэтому если передать в запрос пустое тело, то пересборка индекса будет выполнена со значениями параметров, указанными в `config.yaml`.
 
 #### Пример ответа (`200 OK`):
 ```json
 {
     "status": "rebuilt",
-    "total_chunks": 5
+    "total_chunks": 1296,
+    "total_pages_loaded": 541,
+    "loaded_sources": {
+        "your_source_name.pdf": 541
+    },
+    "failed_sources": {
+        "failed_source_name.txt": "skipping reason"
+    }
 }
 ```
+> `failed_sources` - опционален и не будет отображаться в случае, если ни одного источника пропущено не было
 
 #### Пример ответа (`400 Bad Request`):
 ```json
 {
-    "detail": "An error occured while trying to build index: no supported sources found",
-    "code": "NO_SOURCES_FOUND"
+    "detail": "unable to build the index, try to change chunking settings or load another docs",
+    "code": "INDEX_NOT_BUILT"
 }
 ```
 
@@ -450,7 +413,7 @@ curl -X POST http://127.0.0.1:8000/api/v1/index/rebuild
 ```bash
 curl -X POST http://127.0.0.1:8000/api/v1/query \
   -H "Content-Type: application/json" \
-  -d '{"question": "ваш вопрос"}'
+  -d '{"question": "ваш вопрос", "reasoning": true}'
 ```
 
 В запрос также в качестве параметра можно передать промпт в формате `your_prompt.yaml`, чтобы использовать его в качестве основного при генерации ответа. Если промпт в запросе явно не указан - по умолчанию используется тот, что указан в `.env` в качестве `ACTIVE_PROMPT`.
@@ -461,10 +424,6 @@ curl -X POST http://127.0.0.1:8000/api/v1/query \
   -H "Content-Type: application/json" \
   -d '{"question": "ваш вопрос", "prompt": "your_prompt.yaml"}'
 ```
-
-> **CMD (Windows):** используйте экранирование `\"` или сохраните тело в файл и передайте через `-d @body.json` \
-> **Git Bash (Windows):** если возникают проблемы с кодировкой, используйте файл: `curl -X POST ... -d @body.json`
-
 
 #### Пример ответа (`200 OK`):
 ```json
@@ -496,7 +455,7 @@ curl -X POST http://127.0.0.1:8000/api/v1/query \
 #### Пример ответа (`503 Service Unavailable`):
 ```json
 {
-    "detail": "Generation LLM provider is unavailable, try again later",
+    "detail": "generation LLM/embeddings provider is unavailable",
     "code": "OLLAMA_UNAVAILABLE"
 }
 ```
@@ -510,10 +469,6 @@ curl -X POST http://127.0.0.1:8000/api/v1/eval/run \
   -H "Content-Type: application/json" \
   -d '{"request_id": "lc_run--01a1df1c-69ff-7aa0-b252-6a8150f44384-0"}'
 ```
-
-> **CMD (Windows):** используйте экранирование `\"` или сохраните тело в файл и передайте через `-d @body.json` \
-> **Git Bash (Windows):** если возникают проблемы с кодировкой, используйте файл: `curl -X POST ... -d @body.json`
-
 
 #### Пример ответа (`200 OK`):
 ```json
@@ -557,7 +512,7 @@ curl -X POST http://127.0.0.1:8000/api/v1/eval/run \
 #### Пример ответа (`404 NOT FOUND`):
 ```json
 {
-    "detail": "Request with the provided ID not found",
+    "detail": "request with the provided ID not found",
     "code": "REQUEST_ID_NOT_FOUND"
 }
 ```
@@ -591,8 +546,49 @@ curl -X POST http://127.0.0.1:8000/api/v1/eval/experiment \
 ```json
 {
     "status": "running",
-    "started_at": "2026-11-15T09:59:54.125501Z",
-    "run_name": "lf_run--5f7f2603-bebd-4924-bbaa-b5c9bbd7f05c"
+    "started_at": "2026-12-06T09:26:14.335798Z",
+    "run_name": "experiment--6d73365d-d3ad-4f14-a95c-681da6a10564"
+}
+```
+
+#### Пример ответа (`404 Not Found`):
+```json
+{
+    "detail": "testset not found: non_existing_testset_name.csv",
+    "code": "TESTSET_NOT_FOUND"
+}
+```
+
+* **POST** `/testset/generate`
+* **Описание:** генерирует тестовый набор на основе загруженных в индекс документов
+
+#### Пример запроса (cURL):
+```bash
+curl -X POST http://127.0.0.1:8000/api/v1/testset/generate \
+  -H "Content-Type: application/json" \
+  -d '{
+        "testset_name": "your_testset_name",
+        "chunks_range": 200,
+        "testset_size": 10
+      }'
+```
+
+Параметр `testset_name` в запросе - обязателен, параметры `chunks_range` и `testset_size` - опциональны. Если не указать значение `testset_size`, то запрос выполнится с учетом значения, указанного в `config.yaml`. Если не указать значение параметра `chunks_range` - для генерации тестового набора будут использованы все чанки из индекса.
+
+#### Пример ответа (`200 OK`):
+```json
+{
+    "status": "created",
+    "created_at": "2026-12-06T09:39:20.051964Z",
+    "testset_name": "your_testset_name"
+}
+```
+
+#### Пример ответа (`400 Bad Request`):
+```json
+{
+    "detail": "testset already exists: your_testset_name",
+    "code": "TESTSET_ALREADY_EXISTS"
 }
 ```
 
@@ -603,7 +599,7 @@ curl -X POST http://127.0.0.1:8000/api/v1/eval/experiment \
 - значения параметров `temperature=0.1`, `top_p=0.8`, `top_k=20` для RAG-генерации помогают снизить галлюцинации и сделать ответы более детерминированными
 - первая версия eval использовала qwen3:8b как судью и генератор одновременно — модель не ловила собственные галлюцинации (self-preference bias), замена судьи на qwen2.5:14b с `temperature=0` дала осмысленные метрики
 - Langfuse используется для трассировки retrieval и generation, а также для привязки RAGAS-метрик к конкретным запросам при помощи trace_id
-- CallbackHandler создаётся лениво (через lru_cache), потому что в SDK v5 используется глобальный клиент. Если создать его до инициализации Langfuse, handler падает с ошибкой «public_key not set»
+- CallbackHandler создаётся лениво (через lru_cache на модульной функции чтобы избежать удержания self в кэше, что может привести к утечке памяти), потому что в SDK v5 используется глобальный клиент. Если создать его до инициализации Langfuse, handler падает с ошибкой «public_key not set»
 
 ## Ограничения
 - недетерминированность qwen3:8b: при `temperature=0.1` метрики между прогонами на одном testset расходятся на ±0.1, в связи с чем RAGAS на Ollama нестабилен 
