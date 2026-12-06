@@ -2,11 +2,9 @@ from fastapi import APIRouter, Depends
 
 from src.api.v1.dto.index import IndexRebuildRequest, IndexRebuildResponse
 from src.api.v1.dto.error import ErrorResponse
-from src.core.dependencies import get_rag_service
+from src.core.dependencies import get_vectorstore_service
 from src.core.settings import settings
-from src.core.exceptions import ServiceError
-from src.models.embeddings import create_gen_embeddings
-from src.services.rag.service import RagService
+from src.services.vectorstore.service import VectorstoreService
 
 router = APIRouter(prefix="/index", tags=["index"])
 
@@ -17,36 +15,30 @@ router = APIRouter(prefix="/index", tags=["index"])
         200: {"model": IndexRebuildResponse},
         400: {"model": ErrorResponse},
         503: {"model": ErrorResponse},
-    }
+    },
 )
 def rebuild_index(
     body: IndexRebuildRequest,
-    rag_service: RagService = Depends(get_rag_service)
+    vectorstore_service: VectorstoreService = Depends(get_vectorstore_service)
 ):
-    if rag_service is None:
-        raise ServiceError(
-            503,
-            "RAG service is not ready: LLM/embeddings are unavailable",
-            "RAG_SERVICE_NOT_READY",
-        )
-
-    embeddings = (
-        create_gen_embeddings(batch_size=body.batch_size)
-        if body.batch_size is not None
-        else None
-    )
-
     chunk_size = body.chunk_size or settings.chunking.chunk_size
     chunk_overlap = body.chunk_overlap or settings.chunking.chunk_overlap
 
-    rag_service.rebuild_index(
+    vectorstore_data = vectorstore_service.build_index(
         chunk_size=chunk_size,
         chunk_overlap=chunk_overlap,
-        gen_embeddings=embeddings,
-        force_rebuild=True,
+        batch_size=body.batch_size,
     )
+
+    ingestion_data = vectorstore_data.ingestion_data
 
     return IndexRebuildResponse(
         status="rebuilt",
-        total_chunks=len(rag_service.chunks),
-    )
+        total_chunks=vectorstore_service.info().total_chunks,
+        total_pages_loaded=ingestion_data.total_pages,
+        loaded_sources=ingestion_data.sources_info if ingestion_data else None,
+        skipped_sources=(
+            ingestion_data.failed_sources_info if ingestion_data else None
+        ),
+
+    ).model_dump(exclude_none=True)

@@ -10,3 +10,6 @@ class IndexRebuildRequest(BaseModel):
 class IndexRebuildResponse(BaseModel):
     status: str
     total_chunks: int
+    total_pages_loaded: int
+    loaded_sources: dict[str, int] | None = None
+    skipped_sources: dict[str, str] | None = None

@@ -26,7 +26,7 @@ class ServicePaths(BaseModel):
 class DataPaths(BaseModel):
     sources: Path = BASE_DIR.parent / "data"
     prompts: Path = BASE_DIR / "core" / "prompts"
-    test_data: Path = BASE_DIR / "evaluation" / "testset" / "ground_truth"
+    test_data: Path = BASE_DIR.parent / "ground_truth"
 
 
 class CachePaths(BaseModel):

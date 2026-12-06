@@ -7,10 +7,16 @@ from src.api.v1.dto.query import QueryRequest, QueryResponse
 from src.api.v1.dto.error import ErrorResponse
 from src.api.v1.mapping.query import build_sources
 from src.core.settings import settings
-from src.core.dependencies import get_eval_buffer, get_rag_service
+from src.core.dependencies import (
+    get_evaluation_buffer_service,
+    get_rag_pipeline,
+    get_testset_service,
+)
 from src.core.exceptions import ServiceError
-from src.services.rag.service import RagService
-from src.utils.formatting import format_datetime
+from src.pipelines.rag.service import RagPipeline
+from src.services.evaluation_buffer.service import EvaluationBufferService
+from src.services.testset.service import TestsetService
+from src.utils.formatter import format_datetime
 
 router = APIRouter(tags=["query"])
 
@@ -26,20 +32,23 @@ router = APIRouter(tags=["query"])
 @observe(capture_input=False, capture_output=False)
 def query(
     body: QueryRequest,
-    rag_service: RagService = Depends(get_rag_service),
-    eval_buffer: dict[str, dict] = Depends(get_eval_buffer),
+    rag_pipeline: RagPipeline = Depends(get_rag_pipeline),
+    testset_service: TestsetService = Depends(get_testset_service),
+    evaluation_buffer: EvaluationBufferService = Depends(
+        get_evaluation_buffer_service
+    ),
 ):
-    if rag_service is None:
+    if rag_pipeline is None:
         raise ServiceError(
             503,
-            "RAG service is not ready: LLM/embeddings are unavailable",
-            "RAG_SERVICE_NOT_READY",
+            "Rag pipeline is not ready",
+            "RAG_PIPELINE_NOT_READY",
         )
 
     observer = get_client()
     observer.update_current_span(input=body.question)
 
-    rag_data = rag_service.run(
+    rag_data = rag_pipeline.run(
         question=body.question,
         top_k_final=settings.reranking.top_k_final,
         top_k_retrieve=settings.retrieval.top_k_retrieve,
@@ -47,13 +56,15 @@ def query(
         prompt=body.prompt,
     )
 
-    eval_buffer[rag_data.request_id] = {
-        "trace_id": observer.get_current_trace_id(),
-        "question": body.question,
-        "answer": rag_data.answer,
-        "contexts": rag_data.contexts,
-        "reference": rag_service.reference_map.get(body.question),
-    }
+    evaluation_buffer.put(
+        key=rag_data.request_id,
+        value={
+            "trace_id": observer.get_current_trace_id(),
+            "question": body.question,
+            "answer": rag_data.answer,
+            "contexts": rag_data.contexts,
+            "reference": testset_service.reference_map.get(body.question),
+        })
 
     observer.update_current_span(output={
         "answer": rag_data.answer,

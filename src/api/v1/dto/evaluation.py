@@ -1,9 +1,6 @@
-from enum import Enum
-
 from pydantic import BaseModel, ConfigDict
 
 
-# region /eval/run
 class EvalRequest(BaseModel):
     request_id: str
     metrics: list[str] | None = None
@@ -23,26 +20,3 @@ class EvalResponse(BaseModel):
     judge_model: str
     evaluated_at: str
     metrics: EvalMetrics
-# endregion
-
-
-# region /eval/experiment
-class RunStatus(str, Enum):
-    OK = "running"
-    FAIL = "not running"
-
-
-class ExperimentRequest(BaseModel):
-    dataset: str | None
-    prompt: str | None = None
-    reasoning: bool | None = None
-    metrics: list[str] | None = None
-
-    model_config = ConfigDict(extra="forbid")
-
-
-class ExperimentResponse(BaseModel):
-    status: RunStatus
-    started_at: str
-    run_name: str | None
-# endregion

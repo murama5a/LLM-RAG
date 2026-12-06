@@ -3,21 +3,20 @@ from collections.abc import AsyncGenerator
 from contextlib import asynccontextmanager
 
 from fastapi import FastAPI
-from langfuse import Langfuse
+from langfuse import Langfuse, get_client
 
 from src.core.exceptions import ServiceError
 from src.core.settings import settings
-from src.evaluation.testset import load_reference_map
-from src.models.embeddings import (
-    create_eval_embeddings,
-    create_gen_embeddings,
-)
-from src.models.llm_client import create_eval_llm, create_gen_llm
-from src.models.reranker import get_reranker
-from src.services.eval.experiment.service import ExperimentService
-from src.services.eval.run.service import EvalService
-from src.services.rag.service import RagService
+from src.pipelines.rag.service import RagPipeline
+from src.services.evaluation.service import EvaluationService
+from src.services.evaluation_buffer.service import EvaluationBufferService
+from src.services.experiment.service import ExperimentService
+from src.services.generator.service import GeneratorService
+from src.services.ingestion.service import IngestionService
+from src.services.model_registry.service import ModelRegistryService
+from src.services.retrieval.service import RetrievalService
 from src.services.testset.service import TestsetService
+from src.services.vectorstore.service import VectorstoreService
 
 logging.basicConfig(
     level=logging.INFO,
@@ -39,68 +38,53 @@ async def lifespan(app: FastAPI) -> AsyncGenerator[None, None]:
     except Exception as e:
         logger.error("Failed to initialize Langfuse: %s", e)
 
-    gen_llm = create_gen_llm()
-    eval_llm = create_eval_llm()
+    app.state.evaluation_buffer_service = EvaluationBufferService()
+    app.state.model_registry_service = ModelRegistryService()
+    app.state.ingestion_service = IngestionService()
 
-    gen_embeddings = create_gen_embeddings()
-    eval_embeddings = create_eval_embeddings()
+    app.state.generator_service = GeneratorService(
+        model_registry_service=app.state.model_registry_service,
+    )
 
-    reranker = get_reranker()
+    app.state.vectorstore_service = VectorstoreService(
+        ingestion_service=app.state.ingestion_service,
+        model_registry_service=app.state.model_registry_service,
+    )
 
-    app.state.rag_service = None
-    app.state.eval_service = None
-    app.state.experiment_service = None
+    app.state.testset_service = TestsetService(
+        model_registry_service=app.state.model_registry_service,
+        vectorstore_service=app.state.vectorstore_service,
+    )
 
-    app.state.eval_buffer = None
+    app.state.retrieval_service = RetrievalService(
+        vectorstore_service=app.state.vectorstore_service,
+        model_registry_service=app.state.model_registry_service,
+    )
 
-    if (
-        gen_llm is None
-        or eval_llm is None
-        or gen_embeddings is None
-        or eval_embeddings is None
-        or reranker is None
-    ):
-        logger.error("Failed to initialize core dependencies")
-    else:
-        app.state.rag_service = RagService(
-            reranker=reranker,
-            gen_llm=gen_llm,
-            gen_embeddings=gen_embeddings,
-        )
+    app.state.evaluation_service = EvaluationService(
+        model_registry_service=app.state.model_registry_service,
+    )
 
-        app.state.eval_service = EvalService(
-            eval_llm=eval_llm,
-            eval_embeddings=eval_embeddings,
-        )
+    app.state.rag_pipeline = RagPipeline(
+        retrieval_service=app.state.retrieval_service,
+        generator_service=app.state.generator_service,
+        evaluation_service=app.state.evaluation_service,
+    )
 
-        app.state.experiment_service = ExperimentService(
-            rag_service=app.state.rag_service,
-            eval_service=app.state.eval_service,
-        )
+    app.state.experiment_service = ExperimentService(
+        rag_pipeline=app.state.rag_pipeline,
+        evaluation_service=app.state.evaluation_service,
+        model_registry_service=app.state.model_registry_service,
+    )
 
-        app.state.eval_buffer = {}
-
-        try:
-            app.state.rag_service.prepare_index(
-                chunk_size=settings.chunking.chunk_size,
-                chunk_overlap=settings.chunking.chunk_overlap,
-            )
-        except ServiceError as error:
-            logger.warning("Failed to prepare index: %s", error.detail)
-        except Exception as e:
-            logger.warning("Failed to prepare index: %s", e)
-
-        app.state.testset_service = TestsetService(
-            gen_llm=gen_llm,
-            gen_embeddings=gen_embeddings,
-            chunks=app.state.rag_service.chunks
-        )
-
-        try:
-            app.state.rag_service.reference_map = load_reference_map(
-                path=settings.active_testset,
-            )
-        except Exception as e:
-            logger.error("Failed to initialize reference map: %s", e)
+    try:
+        app.state.vectorstore_service.load_index()
+    except ServiceError as error:
+        logger.warning("Failed to prepare index: %s", error.detail)
+    except Exception as error:
+        logger.warning("Failed to prepare index: %s", error)
 
     yield
+
+    app.state.evaluation_buffer_service.clear()
+    get_client().shutdown()

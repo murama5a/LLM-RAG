@@ -29,3 +29,6 @@ retrieval:
 chunking:
   chunk_size: 1000
   chunk_overlap: 200
+
+testset:
+  size: 10

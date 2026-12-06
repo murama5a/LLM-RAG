@@ -48,6 +48,10 @@ class ChunkingSettings(BaseModel):
     chunk_overlap: int = Field(default=200)
 
 
+class TestsetSettings(BaseModel):
+    size: int = Field(default=10, ge=0)
+
+
 class LLMSettings(BaseModel):
     generation: GenerationLLMSettings = Field(
         default_factory=GenerationLLMSettings
@@ -82,6 +86,7 @@ class Settings(BaseSettings):
     reranking: RerankingSettings = Field(default_factory=RerankingSettings)
     retrieval: RetrievalSettings = Field(default_factory=RetrievalSettings)
     chunking: ChunkingSettings = Field(default_factory=ChunkingSettings)
+    testset: TestsetSettings = Field(default_factory=TestsetSettings)
 
     model_config = SettingsConfigDict(
         env_file=paths.config.env,

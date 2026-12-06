@@ -1,47 +1,49 @@
 from fastapi import APIRouter, Depends
 
-from src.api.v1.endpoints.health.checks import (
-    check_evaluation_embeddings,
-    check_evaluation_llm,
-    check_generation_embeddings,
-    check_generation_llm,
-    check_observer,
-    check_rag_service,
-    check_reranker,
-    check_vectorstore,
-    compute_overall_status, 
-)
 from src.api.v1.dto.health import HealthResponse
-from src.core.dependencies import (
-    get_eval_service,
-    get_rag_service,
+from src.api.v1.endpoints.health.checks import (
+    check_ingestion_service,
+    check_model_registry_service,
+    check_observer,
+    check_vectorstore,
+    compute_overall_status,
 )
-from src.services.eval.run.service import EvalService
-from src.services.rag.service import RagService
+from src.core.dependencies import (
+    get_ingestion_service,
+    get_model_registry_service,
+    get_vectorstore_service,
+)
+from src.services.ingestion.service import IngestionService
+from src.services.model_registry.service import ModelRegistryService
+from src.services.vectorstore.service import VectorstoreService
 
 router = APIRouter(tags=["health"])
 
 
 @router.get(
-    "/health", 
-    response_model=HealthResponse, 
+    "/health",
+    response_model=HealthResponse,
     response_model_exclude_none=True,
 )
 def health(
-    rag_service: RagService = Depends(get_rag_service),
-    eval_service: EvalService = Depends(get_eval_service),
+    ingestion_service: IngestionService = Depends(get_ingestion_service),
+    model_registry_service: ModelRegistryService = Depends(
+        get_model_registry_service
+    ),
+    vectorstore_service: VectorstoreService = Depends(
+        get_vectorstore_service
+    ),
 ):
-    services={
-        "rag": check_rag_service(rag_service),
-        "vectorstore" : check_vectorstore(rag_service),
-        "observer": check_observer(),
-        "generation_llm": check_generation_llm(rag_service),
-        "evaluation_llm": check_evaluation_llm(eval_service),
-        "generation_embeddings": check_generation_embeddings(rag_service),
-        "evaluation_embeddings": check_evaluation_embeddings(
-            eval_service
+    services = {
+        "ingestion": check_ingestion_service(service=ingestion_service),
+        "vectorstore": check_vectorstore(
+            vectorstore_service=vectorstore_service,
+            ingestion_service=ingestion_service,
         ),
-        "cross_encoder": check_reranker(rag_service),
+        "model_registry": check_model_registry_service(
+            service=model_registry_service
+        ),
+        "observer": check_observer(),
     }
 
     return HealthResponse(
@@ -49,4 +51,4 @@ def health(
         version="1.0.0",
         environment="dev",
         services=services,
-    ) 
+    )

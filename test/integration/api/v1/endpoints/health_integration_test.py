@@ -6,14 +6,10 @@ def test_health_returns_ok(integration_client):
     assert data["status"] == "healthy"
 
     services = [
-        "cross_encoder",
-        "evaluation_embeddings",
-        "evaluation_llm",
-        "generation_embeddings",
-        "generation_llm",
-        "observer",
-        "rag",
+        "ingestion",
         "vectorstore",
+        "model_registry",
+        "observer",
     ]
 
     for service in services:

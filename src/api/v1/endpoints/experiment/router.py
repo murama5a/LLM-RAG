@@ -3,7 +3,7 @@ from datetime import datetime, timezone
 from fastapi import APIRouter, BackgroundTasks, Depends
 
 from src.api.v1.dto.error import ErrorResponse
-from src.api.v1.dto.eval import (
+from src.api.v1.dto.experiment import (
     ExperimentRequest,
     ExperimentResponse,
     RunStatus,
@@ -11,9 +11,8 @@ from src.api.v1.dto.eval import (
 from src.core.dependencies import get_experiment_service
 from src.core.exceptions import ServiceError
 from src.core.settings import settings
-from src.models.llm_client import create_gen_llm
-from src.services.eval.experiment.service import ExperimentService
-from src.utils.formatting import format_datetime
+from src.services.experiment.service import ExperimentService
+from src.utils.formatter import format_datetime
 
 router = APIRouter(prefix="/eval", tags=["eval"])
 
@@ -54,12 +53,14 @@ def run_experiment(
         raise
 
     background_tasks.add_task(
-        experiment_data.dataset.run_experiment,
+        experiment_service.run_experiment_async,
+        dataset=experiment_data.dataset,
         name=dataset_name,
         run_name=experiment_data.run_name,
         task=experiment_data.task,
         evaluators=experiment_data.evaluators,
     )
+
     return ExperimentResponse(
         status=RunStatus.OK,
         started_at=format_datetime(datetime.now(timezone.utc)),
