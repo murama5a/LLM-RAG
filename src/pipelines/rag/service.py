@@ -57,7 +57,7 @@ class RagPipeline:
     ) -> EvaluationData:
         if evaluated_data is None:
             raise NotFoundError(
-                detail="Request with the provided ID not found",
+                detail="request with the provided ID not found",
                 code="REQUEST_ID_NOT_FOUND",
             )
 

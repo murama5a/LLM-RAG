@@ -12,4 +12,4 @@ class IndexRebuildResponse(BaseModel):
     total_chunks: int
     total_pages_loaded: int
     loaded_sources: dict[str, int] | None = None
-    skipped_sources: dict[str, str] | None = None
+    failed_sources: dict[str, str] | None = None

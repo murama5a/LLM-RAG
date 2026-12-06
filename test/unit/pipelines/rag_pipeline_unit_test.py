@@ -107,7 +107,7 @@ def test_run_evaluation_no_evaluated_data_raises_not_found_error():
         )
 
     assert error.value.status_code == 404
-    assert error.value.detail == "Request with the provided ID not found"
+    assert error.value.detail == "request with the provided ID not found"
     assert error.value.code == "REQUEST_ID_NOT_FOUND"
 
     evaluation_mock.run_evaluation.assert_not_called()

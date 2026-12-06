@@ -6,7 +6,6 @@ from src.api.v1.dto.error import ErrorResponse
 from src.api.v1.dto.experiment import (
     ExperimentRequest,
     ExperimentResponse,
-    RunStatus,
 )
 from src.core.dependencies import get_experiment_service
 from src.core.exceptions import ServiceError
@@ -62,7 +61,7 @@ def run_experiment(
     )
 
     return ExperimentResponse(
-        status=RunStatus.OK,
+        status="running",
         started_at=format_datetime(datetime.now(timezone.utc)),
         run_name=experiment_data.run_name,
     )

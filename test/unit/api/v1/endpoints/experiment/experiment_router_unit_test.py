@@ -4,7 +4,6 @@ from unittest.mock import AsyncMock, Mock
 from langfuse._client.datasets import DatasetClient
 from langfuse.experiment import EvaluatorFunction, TaskFunction
 
-from src.api.v1.dto.experiment import RunStatus
 from src.core.dependencies import get_experiment_service
 from src.pipelines.rag.service import RagPipeline
 from src.services.evaluation.service import EvaluationService
@@ -90,7 +89,7 @@ def test_eval_experiment_returns_200(unit_client, mocker, prompt, metrics):
 
     data = response.json()
     assert "started_at" in data.keys()
-    assert data["status"] == RunStatus.OK
+    assert data["status"] == "running"
     assert data["run_name"] == experiment_data.run_name
 
 

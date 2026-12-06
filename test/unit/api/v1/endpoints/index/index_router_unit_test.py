@@ -14,8 +14,8 @@ from src.services.vectorstore.service import VectorstoreService
         ({"source_1": 10}, None),
     ],
     ids=[
-        "response_with_skipped_sources",
-        "response_with_no_skipped_sources",
+        "response_with_failed_sources",
+        "response_with_no_failed_sources",
     ],
 )
 def test_index_rebuild_success_returns_200(
@@ -60,4 +60,4 @@ def test_index_rebuild_success_returns_200(
     assert data.get("total_chunks") == total_chunks
     assert data.get("total_pages_loaded") == ingestion_data.total_pages
     assert data.get("loaded_sources") == ingestion_data.sources_info
-    assert data.get("skipped_sources") == ingestion_data.failed_sources_info
+    assert data.get("failed_sources") == ingestion_data.failed_sources_info

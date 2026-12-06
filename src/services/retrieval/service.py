@@ -100,10 +100,17 @@ class RetrievalService:
         k_retrieved: int,
         top_k_reranked: int,
     ) -> list[Document]:
-        top_k_results = self._retrieve_top_k_results(
-            query=query,
-            k_retrieved=k_retrieved,
-        )
+        try:
+            top_k_results = self._retrieve_top_k_results(
+                query=query,
+                k_retrieved=k_retrieved,
+            )
+        except ConnectionError:
+            raise ServiceError(
+                status_code=503,
+                detail="generation LLM/embeddings provider is unavailable",
+                code="OLLAMA_UNAVAILABLE",
+            )
 
         return self._rerank_chunks(
             query=query,
