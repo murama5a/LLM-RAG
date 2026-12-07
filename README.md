@@ -479,7 +479,7 @@ curl -X POST http://127.0.0.1:8000/api/v1/eval/run \
     "metrics": {
         "faithfulness": 1.0,
         "answer_relevancy": 0.6933,
-        "llm_context_precision_with_reference": 0.7,
+        "context_precision": 0.7,
         "context_recall": 1.0
     }
 }

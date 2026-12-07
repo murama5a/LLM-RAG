@@ -1,11 +1,15 @@
 import logging
+import os
 from typing import Any
 
 import ollama
 from langchain_classic.embeddings import CacheBackedEmbeddings
 from langchain_classic.storage import LocalFileStore
-from langchain_huggingface import HuggingFaceEmbeddings
 from langchain_ollama import ChatOllama
+from openai import AsyncOpenAI
+from ragas.embeddings import BaseRagasEmbedding, embedding_factory
+from ragas.embeddings.huggingface_provider import HuggingFaceEmbeddings
+from ragas.llms import InstructorBaseRagasLLM, llm_factory
 from sentence_transformers import CrossEncoder
 
 from src.core.paths import paths
@@ -35,7 +39,7 @@ class ModelRegistryService:
         return self._generation_llm
 
     @property
-    def evaluation_llm(self) -> ChatOllama | None:
+    def evaluation_llm(self) -> InstructorBaseRagasLLM | None:
         return self._evaluation_llm
 
     @property
@@ -43,7 +47,7 @@ class ModelRegistryService:
         return self._generation_embeddings
 
     @property
-    def evaluation_embeddings(self) -> HuggingFaceEmbeddings | None:
+    def evaluation_embeddings(self) -> BaseRagasEmbedding | None:
         return self._evaluation_embeddings
 
     @property
@@ -67,8 +71,8 @@ class ModelRegistryService:
                 model = model_name.split('/')[-1].lower()
 
                 if (model in downloaded_names
-                    or f"{model}:latest" in downloaded_names
-                    ):
+                        or f"{model}:latest" in downloaded_names
+                        ):
                     logger.info("Model '%s' is available locally", model)
                     return True
                 else:
@@ -95,16 +99,21 @@ class ModelRegistryService:
         else:
             return None
 
-    def _get_evaluation_llm(self) -> ChatOllama | None:
+    def _get_evaluation_llm(self) -> InstructorBaseRagasLLM | None:
         model = settings.llm.evaluation.model
 
         if self._is_ollama_model_available(model):
-            return ChatOllama(
-                model=model,
-                temperature=settings.llm.evaluation.temperature,
-                num_ctx=settings.llm.evaluation.num_ctx,
-                keep_alive=settings.llm.evaluation.keep_alive,
-                base_url=settings.ollama_base_url,
+            client = AsyncOpenAI(
+                api_key="ollama",
+                base_url=f"{settings.ollama_base_url.rstrip('/')}/v1",
+                timeout=120.0,
+                max_retries=1,
+            )
+
+            return llm_factory(
+                model=settings.llm.evaluation.model,
+                provider="openai",
+                client=client,
             )
         else:
             return None
@@ -136,13 +145,13 @@ class ModelRegistryService:
 
     def _get_evaluation_embeddings(self) -> HuggingFaceEmbeddings | None:
         try:
-            return HuggingFaceEmbeddings(
-                model_name=settings.embeddings.evaluation.model,
+            os.environ["HF_TOKEN"] = settings.hf_token.get_secret_value()
+
+            return embedding_factory(
+                "huggingface",
+                model=settings.embeddings.evaluation.model,
                 cache_folder=str(paths.cache.evaluation_embeddings),
-                model_kwargs={
-                    "token": settings.hf_token.get_secret_value(),
-                },
-                encode_kwargs={"normalize_embeddings": True},
+                normalize_embeddings=True,
             )
         except Exception as error:
             logger.error(
@@ -204,13 +213,11 @@ class ModelRegistryService:
         if self.evaluation_embeddings is None:
             return None
 
-        model_info = (
-            getattr(self.evaluation_embeddings, "_client", None)
-            or getattr(self.evaluation_embeddings, "client", None)
-        )
-
-        if model_info is None:
+        if not isinstance(self.evaluation_embeddings, HuggingFaceEmbeddings):
             return None
+
+        model_info = self.evaluation_embeddings.model_instance
+
         try:
             return HuggingfaceInfo(
                 model=model_name,

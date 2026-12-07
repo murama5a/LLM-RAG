@@ -1,44 +1,23 @@
 import pytest
 from unittest.mock import Mock
 
-from langchain_huggingface import HuggingFaceEmbeddings
 from langchain_ollama import ChatOllama
 from ragas import SingleTurnSample
+from ragas.embeddings import BaseRagasEmbedding
 
 from src.core.exceptions import BadRequestError, ServiceError
 from src.services.evaluation.service import EvaluationService
 from src.services.model_registry.service import ModelRegistryService
 
 
-def test_get_scores_returns_scores():
-    metrics = [Mock()]
-
-    metrics[0].name = "faithfulness"
-    metrics[0].single_turn_score.return_value = 0.7
-
-    eval_data = SingleTurnSample(
-        user_input="question",
-        response="answer",
-        retrieved_contexts=["ctx1", "ctx2"],
-        reference="answer",
-    )
-
-    service = EvaluationService(
-        model_registry_service=Mock(spec=ModelRegistryService),
-    )
-
-    scores = service._get_scores(eval_data=eval_data, metrics=metrics)
-
-    assert scores == {"faithfulness": 0.7}
-
-
-def test_evaluate_answer_ollama_is_unavailable_raises_service_error(mocker):
+@pytest.mark.asyncio
+async def test_evaluate_answer_ollama_is_unavailable_raises_service_error(mocker):
     metrics = ["context_recall", "answer_relevancy"]
 
     mock_llm = Mock(spec=ChatOllama)
     mock_llm.model = "model_name"
 
-    mock_embeddings = Mock(spec=HuggingFaceEmbeddings)
+    mock_embeddings = Mock(spec=BaseRagasEmbedding)
     mock_embeddings.model_name = "model_name"
 
     eval_data = SingleTurnSample(
@@ -56,6 +35,7 @@ def test_evaluate_answer_ollama_is_unavailable_raises_service_error(mocker):
     mocker.patch.object(
         EvaluationService,
         "_get_scores",
+        new_callable=mocker.AsyncMock,
         side_effect=ConnectionError()
     )
 
@@ -63,7 +43,7 @@ def test_evaluate_answer_ollama_is_unavailable_raises_service_error(mocker):
         model_registry_service=Mock(spec=ModelRegistryService)
     )
     with pytest.raises(ServiceError) as error:
-        service._evaluate_answer(
+        await service._evaluate_answer(
             evaluator_llm=mock_llm,
             evaluator_embeddings=mock_embeddings,
             required_metrics=metrics,
@@ -75,13 +55,14 @@ def test_evaluate_answer_ollama_is_unavailable_raises_service_error(mocker):
     assert error.value.code == "OLLAMA_UNAVAILABLE"
 
 
-def test_evaluate_answer_scores_not_count_raises_service_error(mocker):
+@pytest.mark.asyncio
+async def test_evaluate_answer_scores_not_count_raises_service_error(mocker):
     metrics = ["context_recall", "answer_relevancy"]
 
     mock_llm = Mock(spec=ChatOllama)
     mock_llm.model = "model_name"
 
-    mock_embeddings = Mock(spec=HuggingFaceEmbeddings)
+    mock_embeddings = Mock(spec=BaseRagasEmbedding)
     mock_embeddings.model_name = "model_name"
 
     eval_data = SingleTurnSample(
@@ -99,6 +80,7 @@ def test_evaluate_answer_scores_not_count_raises_service_error(mocker):
     mocker.patch.object(
         EvaluationService,
         "_get_scores",
+        new_callable=mocker.AsyncMock,
         side_effect=Exception()
     )
 
@@ -106,7 +88,7 @@ def test_evaluate_answer_scores_not_count_raises_service_error(mocker):
         model_registry_service=Mock(spec=ModelRegistryService),
     )
     with pytest.raises(ServiceError) as error:
-        service._evaluate_answer(
+        await service._evaluate_answer(
             evaluator_llm=mock_llm,
             evaluator_embeddings=mock_embeddings,
             required_metrics=metrics,
@@ -118,13 +100,14 @@ def test_evaluate_answer_scores_not_count_raises_service_error(mocker):
     assert error.value.code == "SCORING_ERROR"
 
 
-def test_evaluate_answer_returns_scores(mocker):
+@pytest.mark.asyncio
+async def test_evaluate_answer_returns_scores(mocker):
     metrics = ["context_recall", "answer_relevancy"]
 
     mock_llm = Mock(spec=ChatOllama)
     mock_llm.model = "model_name"
 
-    mock_embeddings = Mock(spec=HuggingFaceEmbeddings)
+    mock_embeddings = Mock(spec=BaseRagasEmbedding)
     mock_embeddings.model_name = "model_name"
 
     eval_data = SingleTurnSample(
@@ -147,6 +130,7 @@ def test_evaluate_answer_returns_scores(mocker):
     mock_get_scores = mocker.patch.object(
         EvaluationService,
         "_get_scores",
+        new_callable=mocker.AsyncMock,
         return_value=mocked_scores
     )
 
@@ -154,7 +138,7 @@ def test_evaluate_answer_returns_scores(mocker):
         model_registry_service=Mock(spec=ModelRegistryService)
     )
 
-    scores = service._evaluate_answer(
+    scores = await service._evaluate_answer(
         evaluator_llm=mock_llm,
         evaluator_embeddings=mock_embeddings,
         required_metrics=metrics,
@@ -174,7 +158,8 @@ def test_evaluate_answer_returns_scores(mocker):
     assert len(call_args.kwargs["metrics"]) == 2
 
 
-def test_run_evaluation_llm_is_not_ready_raises_service_error():
+@pytest.mark.asyncio
+async def test_run_evaluation_llm_is_not_ready_raises_service_error():
     model_registry_mock = Mock(spec=ModelRegistryService)
     model_registry_mock.evaluation_llm = None
 
@@ -183,7 +168,7 @@ def test_run_evaluation_llm_is_not_ready_raises_service_error():
     )
 
     with pytest.raises(ServiceError) as error:
-        service.run_evaluation(
+        await service.run_evaluation(
             evaluated_data={
                 "trace_id": "trace_123",
                 "question": "question",
@@ -199,7 +184,8 @@ def test_run_evaluation_llm_is_not_ready_raises_service_error():
     assert error.value.code == "EVALUATION_LLM_NOT_READY"
 
 
-def test_run_evaluation_embeddings_are_not_ready_raises_service_error():
+@pytest.mark.asyncio
+async def test_run_evaluation_embeddings_are_not_ready_raises_service_error():
     model_registry_mock = Mock(spec=ModelRegistryService)
     model_registry_mock.evaluation_embeddings = None
 
@@ -208,7 +194,7 @@ def test_run_evaluation_embeddings_are_not_ready_raises_service_error():
     )
 
     with pytest.raises(ServiceError) as error:
-        service.run_evaluation(
+        await service.run_evaluation(
             evaluated_data={
                 "trace_id": "trace_123",
                 "question": "question",
@@ -224,14 +210,15 @@ def test_run_evaluation_embeddings_are_not_ready_raises_service_error():
     assert error.value.code == "EVALUATION_EMBEDDINGS_NOT_READY"
 
 
+@pytest.mark.asyncio
 @pytest.mark.parametrize("reference", [None, ""])
-def test_run_evaluation_reference_not_exists_raises_bad_request(reference):
+async def test_run_evaluation_reference_not_exists_raises_bad_request(reference):
     service = EvaluationService(
         model_registry_service=Mock(spec=ModelRegistryService),
     )
 
     with pytest.raises(BadRequestError) as error:
-        service.run_evaluation(
+        await service.run_evaluation(
             evaluated_data={
                 "trace_id": "trace_123",
                 "reference": reference,
@@ -247,14 +234,15 @@ def test_run_evaluation_reference_not_exists_raises_bad_request(reference):
     assert error.value.code == "REFERENCE_REQUIRED"
 
 
+@pytest.mark.asyncio
 @pytest.mark.parametrize("trace_id", [None, ""])
-def test_run_evaluation_trace_id_not_exists_raises_bad_request(trace_id):
+async def test_run_evaluation_trace_id_not_exists_raises_bad_request(trace_id):
     service = EvaluationService(
         model_registry_service=Mock(spec=ModelRegistryService),
     )
 
     with pytest.raises(BadRequestError) as error:
-        service.run_evaluation(
+        await service.run_evaluation(
             evaluated_data={
                 "trace_id": trace_id,
                 "reference": "reference",
@@ -267,17 +255,19 @@ def test_run_evaluation_trace_id_not_exists_raises_bad_request(trace_id):
     assert error.value.code == "TRACE_ID_MISSING"
 
 
-def test_run_evaluation_success_returns_eval_data(mocker):
+@pytest.mark.asyncio
+async def test_run_evaluation_success_returns_eval_data(mocker):
     mock_scores = {
         "faithfulness": 0.9,
         "answer_relevancy": 0.8,
-        "llm_context_precision_with_reference": 0.7,
+        "context_precision": 0.7,
         "context_recall": 1.0,
     }
 
     mocker.patch.object(
         EvaluationService,
         "_evaluate_answer",
+        new_callable=mocker.AsyncMock,
         return_value=mock_scores
     )
 
@@ -287,7 +277,7 @@ def test_run_evaluation_success_returns_eval_data(mocker):
 
     trace_id_in = "trace_123"
 
-    eval_data = service.run_evaluation(
+    eval_data = await service.run_evaluation(
         evaluated_data={
             "trace_id": trace_id_in,
             "question": "question",

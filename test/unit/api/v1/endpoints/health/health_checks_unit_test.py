@@ -3,8 +3,8 @@ from dataclasses import asdict
 from unittest.mock import Mock
 
 from langchain_classic.embeddings import CacheBackedEmbeddings
-from langchain_huggingface import HuggingFaceEmbeddings
 from langchain_ollama import ChatOllama
+from ragas.embeddings import BaseRagasEmbedding
 from sentence_transformers import CrossEncoder
 
 from src.api.v1.dto.health import ServiceStatus
@@ -111,7 +111,7 @@ def test_check_model_registry_service(
     mocker.patch.object(
         ModelRegistryService,
         "_get_evaluation_embeddings",
-        return_value=Mock(spec=HuggingFaceEmbeddings)
+        return_value=Mock(spec=BaseRagasEmbedding)
     )
 
     mocker.patch.object(

@@ -91,7 +91,8 @@ def test_run_returns_rag_data(mocker, prompt):
     assert rag_data.docs == docs
 
 
-def test_run_evaluation_no_evaluated_data_raises_not_found_error():
+@pytest.mark.asyncio
+async def test_run_evaluation_no_evaluated_data_raises_not_found_error():
     evaluation_mock = Mock(spec=EvaluationService)
 
     service = RagPipeline(
@@ -101,7 +102,7 @@ def test_run_evaluation_no_evaluated_data_raises_not_found_error():
     )
 
     with pytest.raises(NotFoundError) as error:
-        service.run_evaluation(
+        await service.run_evaluation(
             evaluated_data=None,
             metrics=["context_recall"],
         )

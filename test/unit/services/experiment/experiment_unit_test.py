@@ -1,5 +1,5 @@
 import pytest
-from unittest.mock import Mock, AsyncMock
+from unittest.mock import AsyncMock, Mock
 
 from langfuse import Langfuse
 from langfuse._client.datasets import DatasetClient
@@ -7,6 +7,8 @@ from langfuse.api.commons.errors.not_found_error import (
     NotFoundError as LangfuseNotFoundError
 )
 from langfuse.experiment import EvaluatorFunction, TaskFunction
+from ragas.embeddings import BaseRagasEmbedding
+from ragas.llms import InstructorBaseRagasLLM
 
 from src.core.exceptions import NotFoundError, ServiceError
 from src.pipelines.rag.service import RagData, RagPipeline
@@ -152,9 +154,11 @@ async def test_make_ragas_evaluator_returns_evaluation():
         evaluation_service=evaluation_mock,
     )
 
+    score = 0.9
+
     metric = Mock()
     metric.name = "faithfulness"
-    metric.single_turn_ascore = AsyncMock(return_value=0.9)
+    metric.ascore = AsyncMock(return_value=Mock(value=score))
 
     service = ExperimentService(
         rag_pipeline=pipeline,
@@ -173,8 +177,8 @@ async def test_make_ragas_evaluator_returns_evaluation():
         expected_output="response",
     )
 
-    assert result.name == "faithfulness"
-    assert result.value == 0.9
+    assert result.name == metric.name
+    assert result.value == score
 
 
 @pytest.mark.asyncio
@@ -191,7 +195,7 @@ async def test_make_ragas_evaluator_scoring_fails_raises_exception():
 
     metric = Mock()
     metric.name = "answer_relevancy"
-    metric.single_turn_ascore.side_effect = ValueError(exception_details)
+    metric.ascore.side_effect = ValueError(exception_details)
 
     service = ExperimentService(
         rag_pipeline=pipeline,
@@ -412,6 +416,23 @@ def test_prepare_experiment_data_returns_experiment_data(
     metrics,
     prompt,
 ):
+    def fake_build_metrics(eval_llm, eval_embeddings, requested_metrics=None):
+        names = requested_metrics or [
+            "faithfulness",
+            "context_precision",
+            "context_recall",
+            "answer_relevancy"
+        ]
+
+        mocks = []
+
+        for name in names:
+            m = Mock()
+            m.name = name
+            m.ascore = AsyncMock(return_value=Mock(value=0.5))
+            mocks.append(m)
+        return mocks
+
     mocker.patch.object(
         ExperimentService,
         "_validate_prompt",
@@ -424,6 +445,11 @@ def test_prepare_experiment_data_returns_experiment_data(
         return_value=Mock(spec=DatasetClient)
     )
 
+    mocker.patch(
+        "src.services.experiment.service.build_metrics",
+        side_effect=fake_build_metrics,
+    )
+
     evaluation_mock = Mock(spec=EvaluationService)
 
     pipeline = RagPipeline(
@@ -432,10 +458,14 @@ def test_prepare_experiment_data_returns_experiment_data(
         evaluation_service=evaluation_mock,
     )
 
+    model_registry = Mock(spec=ModelRegistryService)
+    model_registry.evaluation_llm = Mock(spec=InstructorBaseRagasLLM)
+    model_registry.evaluation_embeddings = Mock(spec=BaseRagasEmbedding)
+
     service = ExperimentService(
         rag_pipeline=pipeline,
         evaluation_service=evaluation_mock,
-        model_registry_service=Mock(spec=ModelRegistryService),
+        model_registry_service=model_registry,
     )
 
     data = service.prepare_experiment_data(

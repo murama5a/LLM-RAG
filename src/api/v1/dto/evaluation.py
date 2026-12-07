@@ -11,7 +11,7 @@ class EvalRequest(BaseModel):
 class EvalMetrics(BaseModel):
     faithfulness: float | None = None
     answer_relevancy: float | None = None
-    llm_context_precision_with_reference: float | None = None
+    context_precision: float | None = None
     context_recall: float | None = None
 
 

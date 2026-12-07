@@ -1,28 +1,23 @@
 import pytest
-from unittest.mock import Mock
+from unittest.mock import AsyncMock, Mock
 
-from langchain_huggingface import HuggingFaceEmbeddings
-from langchain_ollama import ChatOllama
-from ragas.embeddings.base import LangchainEmbeddingsWrapper
-from ragas.llms.base import LangchainLLMWrapper
-from ragas.metrics import (
+from ragas.embeddings import BaseRagasEmbedding
+from ragas.llms import InstructorBaseRagasLLM
+from ragas.metrics.collections import (
+    AnswerRelevancy,
+    ContextPrecision,
+    ContextRecall,
     Faithfulness,
-    LLMContextPrecisionWithReference,
-    LLMContextRecall,
-    ResponseRelevancy,
 )
-from ragas.metrics.base import MetricWithEmbeddings, MetricWithLLM
 
 from src.core.exceptions import BadRequestError
-from src.utils.ragas import build_metrics
+from src.utils.ragas import build_metrics, get_score
 
 RAGAS_METRICS = {
     "faithfulness": Faithfulness,
-    "llm_context_precision_with_reference": (
-        LLMContextPrecisionWithReference
-    ),
-    "context_recall": LLMContextRecall,
-    "answer_relevancy": ResponseRelevancy,
+    "context_precision": ContextPrecision,
+    "context_recall": ContextRecall,
+    "answer_relevancy": AnswerRelevancy,
 }
 
 
@@ -40,8 +35,8 @@ RAGAS_METRICS = {
     ]
 )
 def test_get_metrics_returns_metrics(metrics, metrics_count):
-    mock_llm = Mock(spec=ChatOllama)
-    mock_embeddings = Mock(spec=HuggingFaceEmbeddings)
+    mock_llm = Mock(spec=InstructorBaseRagasLLM)
+    mock_embeddings = Mock(spec=BaseRagasEmbedding)
 
     result = build_metrics(
         eval_llm=mock_llm,
@@ -54,17 +49,17 @@ def test_get_metrics_returns_metrics(metrics, metrics_count):
     for metric in result:
         assert type(metric) in RAGAS_METRICS.values()
 
-        if isinstance(metric, MetricWithLLM):
-            assert isinstance(metric.llm, LangchainLLMWrapper)
-        if isinstance(metric, MetricWithEmbeddings):
-            assert isinstance(metric.embeddings, LangchainEmbeddingsWrapper)
+        assert metric.llm is mock_llm
+
+        if isinstance(metric, AnswerRelevancy):
+            assert metric.embeddings is mock_embeddings
 
 
 def test_get_metrics_invalid_metrics_data_returns_400():
     invalid_metrics = ["faitfulnesss", "llm_context_recoll"]
 
-    mock_llm = Mock(spec=ChatOllama)
-    mock_embeddings = Mock(spec=HuggingFaceEmbeddings)
+    mock_llm = Mock(spec=InstructorBaseRagasLLM)
+    mock_embeddings = Mock(spec=BaseRagasEmbedding)
 
     with pytest.raises(BadRequestError) as error:
         build_metrics(
@@ -78,3 +73,42 @@ def test_get_metrics_invalid_metrics_data_returns_400():
 
     for metric in invalid_metrics:
         assert metric in error.value.detail
+
+
+@pytest.mark.asyncio
+async def test_get_score_returns_score():
+    metric = Mock()
+    score = 0.7
+
+    metric.ascore = AsyncMock(return_value=Mock(value=score))
+
+    eval_data = {
+        "user_input": "question",
+        "response": "answer",
+        "retrieved_contexts": ["ctx1", "ctx2"],
+        "reference": "answer",
+    }
+
+    result = await get_score(metric=metric, params=eval_data)
+
+    assert result == score
+
+
+@pytest.mark.asyncio
+async def test_get_score_filters_extra_params():
+    class FakeMetric:
+        name = "faithfulness"
+
+        async def ascore(self, user_input: str, response: str) -> Mock:
+            return Mock(value=0.7)
+
+    metric = FakeMetric()
+
+    result = await get_score(metric=metric, params={
+        "user_input": "question",
+        "response": "answer",
+        "retrieved_contexts": ["ctx1", "ctx2"],
+        "reference": "reference",
+    })
+
+    assert result == 0.7

@@ -8,8 +8,6 @@ from langfuse._client.datasets import DatasetClient
 from langfuse.api.commons.errors.not_found_error import (
     NotFoundError as LangfuseNotFoundError
 )
-from ragas.dataset_schema import SingleTurnSample
-
 from src.core.exceptions import ServiceError
 from src.core.prompts.loader import load_prompt
 from src.core.settings import settings
@@ -18,7 +16,7 @@ from src.services.experiment.schemas import ExperimentData
 from src.services.evaluation.service import EvaluationService
 from src.services.model_registry.service import ModelRegistryService
 from src.services.testset.utils import load_reference_map
-from src.utils.ragas import build_metrics
+from src.utils.ragas import build_metrics, get_score
 
 logger = logging.getLogger(__name__)
 
@@ -75,28 +73,28 @@ class ExperimentService:
     def _make_ragas_evaluator(self, metric):
         async def evaluator(
             *,
-            input,
-            output,
-            expected_output=None,
+            input: str,
+            output: dict[str, Any],
+            expected_output=str | None,
             **kwargs
         ) -> Evaluation:
-            sample = SingleTurnSample(
-                user_input=input,
-                retrieved_contexts=output.get("contexts"),
-                response=output.get("answer"),
-                reference=expected_output,
-            )
+            sample = {
+                "user_input": input,
+                "retrieved_contexts": output.get("contexts"),
+                "response": output.get("answer"),
+                "reference": expected_output,
+            }
 
             metric_name = metric.name
 
             logger.info("[%s] starting evaluation", metric_name)
 
             try:
-                score = await metric.single_turn_ascore(sample)
+                score = await get_score(metric=metric, params=sample)
 
                 logger.info("[%s] evaluation complete", metric_name)
 
-                return Evaluation(name=metric.name, value=float(score))
+                return Evaluation(name=metric.name, value=score)
             except Exception as e:
                 logger.warning(
                     "[%s] an error occured during evaluation: %s",

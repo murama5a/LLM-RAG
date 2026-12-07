@@ -50,7 +50,7 @@ class RagPipeline:
             docs=sorted_chunks,
         )
 
-    def run_evaluation(
+    async def run_evaluation(
         self,
         evaluated_data: dict[str, str] | None,
         metrics: list[str] | None,
@@ -61,7 +61,7 @@ class RagPipeline:
                 code="REQUEST_ID_NOT_FOUND",
             )
 
-        return self.evaluation_service.run_evaluation(
+        return await self.evaluation_service.run_evaluation(
             metrics=metrics,
             evaluated_data=evaluated_data,
         )

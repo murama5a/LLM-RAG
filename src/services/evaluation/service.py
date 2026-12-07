@@ -1,14 +1,14 @@
 import logging
 
-from langchain_huggingface import HuggingFaceEmbeddings
-from langchain_ollama import ChatOllama
 from langfuse import get_client, observe
 from ragas import SingleTurnSample
+from ragas.embeddings import BaseRagasEmbedding
+from ragas.llms import InstructorBaseRagasLLM
 
 from src.core.exceptions import BadRequestError, ServiceError
 from src.services.evaluation.schemas import EvaluationData
 from src.services.model_registry.service import ModelRegistryService
-from src.utils.ragas import build_metrics
+from src.utils.ragas import build_metrics, get_score
 
 logger = logging.getLogger(__name__)
 
@@ -20,11 +20,12 @@ class EvaluationService:
     ):
         self.model_registry_service = model_registry_service
 
-    def _get_scores(
+    async def _get_scores(
         self,
         eval_data: SingleTurnSample,
         metrics: list,
     ) -> dict[str, float]:
+        sample_dict = eval_data.model_dump(exclude_none=True)
         scores = {}
 
         for metric in metrics:
@@ -33,7 +34,7 @@ class EvaluationService:
             logger.info("[%s] starting evaluation", metric_name)
 
             try:
-                score = metric.single_turn_score(eval_data)
+                score = await get_score(metric=metric, params=sample_dict)
                 logger.info("[%s] evaluation complete", metric_name)
             except ConnectionError:
                 raise
@@ -54,16 +55,16 @@ class EvaluationService:
         capture_input=False,
         capture_output=False,
     )
-    def _evaluate_answer(
+    async def _evaluate_answer(
         self,
-        evaluator_llm: ChatOllama,
-        evaluator_embeddings: HuggingFaceEmbeddings,
+        evaluator_llm: InstructorBaseRagasLLM,
+        evaluator_embeddings: BaseRagasEmbedding,
         required_metrics: list[str] | None,
         eval_data: SingleTurnSample,
     ) -> dict[str, float]:
         input_data = {
-            "judge": evaluator_llm.model,
-            "embeddings": evaluator_embeddings.model_name,
+            "judge": getattr(evaluator_llm, "model", None),
+            "embeddings": getattr(evaluator_embeddings, "model", None),
             "question": eval_data.user_input,
             "answer": eval_data.response,
             "reference": eval_data.reference,
@@ -79,7 +80,7 @@ class EvaluationService:
         )
 
         try:
-            scores = self._get_scores(eval_data=eval_data, metrics=metrics)
+            scores = await self._get_scores(eval_data=eval_data, metrics=metrics)
         except ConnectionError:
             raise ServiceError(
                 status_code=503,
@@ -97,7 +98,7 @@ class EvaluationService:
 
         return scores
 
-    def run_evaluation(
+    async def run_evaluation(
         self,
         evaluated_data: dict[str, str],
         metrics: list[str] | None,
@@ -144,7 +145,7 @@ class EvaluationService:
             reference=evaluated_data.get("reference"),
         )
 
-        scores = self._evaluate_answer(
+        scores = await self._evaluate_answer(
             evaluator_llm=evaluator_llm,
             evaluator_embeddings=evaluator_embeddings,
             required_metrics=metrics,

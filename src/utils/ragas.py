@@ -1,31 +1,31 @@
-from langchain_huggingface import HuggingFaceEmbeddings
-from langchain_ollama import ChatOllama
-from ragas import RunConfig
-from ragas.embeddings.base import LangchainEmbeddingsWrapper
-from ragas.llms.base import LangchainLLMWrapper
-from ragas.metrics import (
+import inspect
+import logging
+from typing import Any
+
+from ragas.embeddings import BaseRagasEmbedding
+from ragas.llms import InstructorBaseRagasLLM
+from ragas.metrics.collections import (
+    AnswerRelevancy,
+    ContextPrecision,
+    ContextRecall,
     Faithfulness,
-    LLMContextPrecisionWithReference,
-    LLMContextRecall,
-    ResponseRelevancy,
 )
-from ragas.metrics.base import MetricWithEmbeddings, MetricWithLLM
 
 from src.core.exceptions import BadRequestError
 
+logger = logging.getLogger(__name__)
+
 
 def build_metrics(
-    eval_llm: ChatOllama,
-    eval_embeddings: HuggingFaceEmbeddings,
+    eval_llm: InstructorBaseRagasLLM,
+    eval_embeddings: BaseRagasEmbedding,
     requested_metrics: list[str] | None = None,
 ) -> list:
     available_metrics = {
         "faithfulness": Faithfulness,
-        "llm_context_precision_with_reference": (
-            LLMContextPrecisionWithReference
-        ),
-        "context_recall": LLMContextRecall,
-        "answer_relevancy": ResponseRelevancy,
+        "context_precision": ContextPrecision,
+        "context_recall": ContextRecall,
+        "answer_relevancy": AnswerRelevancy,
     }
 
     if requested_metrics is not None:
@@ -44,17 +44,30 @@ def build_metrics(
         metrics_list = list(available_metrics.values())
 
     metrics = []
-    run_config = RunConfig()
 
     for metric_class in metrics_list:
-        metric = metric_class()
+        if metric_class is AnswerRelevancy:
+            metric = metric_class(llm=eval_llm, embeddings=eval_embeddings)
+        else:
+            metric = metric_class(llm=eval_llm)
 
-        if isinstance(metric, MetricWithLLM):
-            metric.llm = LangchainLLMWrapper(eval_llm)
-        if isinstance(metric, MetricWithEmbeddings):
-            metric.embeddings = LangchainEmbeddingsWrapper(eval_embeddings)
-
-        metric.init(run_config)
         metrics.append(metric)
 
     return metrics
+
+
+async def get_score(
+    metric: Any,
+    params: dict[str, Any]
+) -> float:
+    valid_params = inspect.signature(metric.ascore).parameters
+
+    filtered_kwargs = {
+        k: v
+        for k, v
+        in params.items()
+        if k in valid_params
+    }
+
+    score = await metric.ascore(**filtered_kwargs)
+    return float(score.value)

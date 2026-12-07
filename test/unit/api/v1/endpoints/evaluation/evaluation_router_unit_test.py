@@ -17,7 +17,7 @@ def test_run_returns_200(unit_client, mocker):
     mock_scores = {
         "faithfulness": 0.9,
         "answer_relevancy": 0.8,
-        "llm_context_precision_with_reference": 0.7,
+        "context_precision": 0.7,
         "context_recall": 1.0,
     }
 

@@ -28,7 +28,7 @@ router = APIRouter(prefix="/eval", tags=["eval"])
     },
     response_model_exclude_none=True,
 )
-def run_eval(
+async def run_eval(
     body: EvalRequest,
     rag_pipeline: RagPipeline = Depends(get_rag_pipeline),
     evaluation_buffer: EvaluationBufferService = Depends(
@@ -46,7 +46,7 @@ def run_eval(
 
     evaluated_data = evaluation_buffer.get(body.request_id)
 
-    evaluation_data = rag_pipeline.run_evaluation(
+    evaluation_data = await rag_pipeline.run_evaluation(
         evaluated_data=evaluated_data,
         metrics=body.metrics,
     )
