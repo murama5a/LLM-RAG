@@ -3,29 +3,41 @@ from unittest.mock import Mock
 
 from langchain_core.documents import Document
 from ragas import SingleTurnSample
+from ragas.llms import InstructorBaseRagasLLM
 from ragas.testset import TestsetGenerator, Testset, TestsetSample
 
 from src.core.exceptions import BadRequestError, ServiceError
 from src.core.paths import paths
+from src.core.settings import settings
 from src.services.model_registry.service import ModelRegistryService
 from src.services.testset.service import TestsetService
 from src.services.vectorstore.service import VectorstoreService
 
 
-def test_build_ragas_generator_returns_testset_generator():
+def test_build_ragas_generator_returns_testset_generator(mocker):
+    llm_factory_mock = mocker.patch(
+        "src.services.testset.service.llm_factory",
+        return_value=Mock(spec=InstructorBaseRagasLLM),
+    )
+
     service = TestsetService(
         model_registry_service=Mock(spec=ModelRegistryService),
         vectorstore_service=Mock(spec=VectorstoreService),
     )
 
     generator = service._build_ragas_generator(
-        generator_llm=service.model_registry_service.generation_llm,
         generator_embeddings=(
             service.model_registry_service.generation_embeddings
         ),
     )
 
     assert isinstance(generator, TestsetGenerator)
+
+    llm_factory_mock.assert_called_once()
+    call_kwargs = llm_factory_mock.call_args.kwargs
+    assert call_kwargs["model"] == settings.llm.generation.model
+    assert call_kwargs["provider"] == "openai"
+    assert call_kwargs["reasoning_effort"] == "none"
 
 
 def test_run_generator_ollama_is_unavailable_raises_service_error():
@@ -183,32 +195,6 @@ def test_generate_reference_map_testset_exists_returns_bad_request(
     assert error.value.status_code == 400
     assert error.value.detail == f"testset already exists: {testset_name}"
     assert error.value.code == "TESTSET_ALREADY_EXISTS"
-
-
-def test_generate_reference_map_llm_is_not_ready_raises_service_error(
-    mocker,
-    tmp_path,
-):
-    mocker.patch.object(paths.data, "test_data", tmp_path)
-
-    model_registry = Mock(spec=ModelRegistryService)
-    model_registry.generation_llm = None
-
-    service = TestsetService(
-        model_registry_service=model_registry,
-        vectorstore_service=Mock(spec=VectorstoreService),
-    )
-
-    with pytest.raises(ServiceError) as error:
-        service.generate_reference_map(
-            path="definitely_not_existing_testset_xyz.csv",
-            chunks_range=200,
-            testset_size=10,
-        )
-
-    assert error.value.status_code == 503
-    assert error.value.detail == "generation LLM is unavailable"
-    assert error.value.code == "GENERATION_LLM_NOT_READY"
 
 
 def test_generate_reference_map_embeddigs_are_not_ready_raises_service_error(

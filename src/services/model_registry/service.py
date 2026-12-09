@@ -72,7 +72,7 @@ class ModelRegistryService:
 
                 if (model in downloaded_names
                         or f"{model}:latest" in downloaded_names
-                        ):
+                    ):
                     logger.info("Model '%s' is available locally", model)
                     return True
                 else:
@@ -106,14 +106,15 @@ class ModelRegistryService:
             client = AsyncOpenAI(
                 api_key="ollama",
                 base_url=f"{settings.ollama_base_url.rstrip('/')}/v1",
-                timeout=120.0,
-                max_retries=1,
+                timeout=600.0,
+                max_retries=2,
             )
 
             return llm_factory(
                 model=settings.llm.evaluation.model,
                 provider="openai",
                 client=client,
+                max_tokens=8192,
             )
         else:
             return None
@@ -160,10 +161,13 @@ class ModelRegistryService:
 
     def _get_reranker(self) -> CrossEncoder | None:
         try:
+            cache_dir = str(paths.cache.reranker)
+
             return CrossEncoder(
                 model_name_or_path=settings.reranking.model,
-                cache_folder=str(paths.cache.reranker),
                 token=settings.hf_token.get_secret_value(),
+                model_kwargs={"cache_dir": cache_dir},
+                processor_kwargs={"cache_dir": cache_dir},
             )
         except Exception as e:
             logger.error("Failed to initialize cross-encoder: %s", e)

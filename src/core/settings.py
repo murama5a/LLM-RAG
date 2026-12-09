@@ -35,7 +35,7 @@ class EvaluationEmbeddingsSettings(BaseModel):
 
 
 class RerankingSettings(BaseModel):
-    model: str = Field(default="cross-encoder/ms-marco-MiniLM-L-6-v2")
+    model: str = Field(default="BAAI/bge-reranker-v2-m3")
     top_k_final: int = Field(default=5)
 
 

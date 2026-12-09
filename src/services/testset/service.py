@@ -4,10 +4,10 @@ from typing import Any, cast
 
 from langchain_classic.embeddings import CacheBackedEmbeddings
 from langchain_core.documents import Document
-from langchain_ollama import ChatOllama
+from openai import AsyncOpenAI
 from ragas.cache import DiskCacheBackend
 from ragas.embeddings import LangchainEmbeddingsWrapper
-from ragas.llms import LangchainLLMWrapper
+from ragas.llms import llm_factory
 from ragas.testset import Testset, TestsetGenerator
 
 from src.core.exceptions import BadRequestError, ServiceError
@@ -41,19 +41,31 @@ class TestsetService:
 
     def _build_ragas_generator(
         self,
-        generator_llm: ChatOllama,
         generator_embeddings: CacheBackedEmbeddings,
     ) -> TestsetGenerator:
+        client = AsyncOpenAI(
+            api_key="ollama",
+            base_url=f"{settings.ollama_base_url.rstrip('/')}/v1",
+            timeout=120.0,
+        )
+
         cache = DiskCacheBackend(cache_dir=str(paths.cache.ragas))
 
-        wrapped_llm = LangchainLLMWrapper(generator_llm, cache=cache)
+        ragas_llm = llm_factory(
+            model=settings.llm.generation.model,
+            provider="openai",
+            client=client,
+            reasoning_effort="none",
+            cache=cache,
+        )
+
         wrapped_embedding_model = LangchainEmbeddingsWrapper(
             generator_embeddings,
             cache=cache,
         )
 
         return TestsetGenerator(
-            llm=wrapped_llm,
+            llm=ragas_llm,  # type: ignore[arg-type]
             embedding_model=wrapped_embedding_model,
         )
 
@@ -118,15 +130,6 @@ class TestsetService:
                 code="TESTSET_ALREADY_EXISTS",
             )
 
-        generation_llm = self.model_registry_service.generation_llm
-
-        if generation_llm is None:
-            raise ServiceError(
-                503,
-                "generation LLM is unavailable",
-                "GENERATION_LLM_NOT_READY",
-            )
-
         generation_embeddings = (
             self.model_registry_service.generation_embeddings
         )
@@ -139,7 +142,6 @@ class TestsetService:
             )
 
         generator = self._build_ragas_generator(
-            generator_llm=generation_llm,
             generator_embeddings=generation_embeddings,
         )
 
