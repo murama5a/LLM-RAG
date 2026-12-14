@@ -13,4 +13,4 @@ class RagData:
     contexts: list[str]
     docs: list[Document]
     timings: TimingBreakdown
-    chunks_relevancy: ChunkRelevancyIndex
+    chunk_relevancy: ChunkRelevancyIndex

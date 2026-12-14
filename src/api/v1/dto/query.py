@@ -33,5 +33,5 @@ class QueryResponse(BaseModel):
     answer: str
     generated_at: str
     timings: TimingBreakdown
-    chunks_relevancy: ChunkRelevancyIndex
+    chunk_relevancy: ChunkRelevancyIndex
     sources: list[Source]

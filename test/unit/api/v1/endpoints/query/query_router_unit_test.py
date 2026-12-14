@@ -2,12 +2,13 @@ from unittest.mock import Mock
 
 from langchain_core.documents import Document
 
-from src.api.v1.dto.query import Source
+from src.api.v1.dto.query import Source, TimingBreakdown
 from src.core.dependencies import (
     get_evaluation_buffer_service,
     get_rag_pipeline,
     get_testset_service,
 )
+from src.core.enums import ChunkRelevancyIndex
 from src.pipelines.rag.schemas import RagData
 from src.pipelines.rag.service import RagPipeline
 from src.services.generator.service import GeneratorService
@@ -43,11 +44,22 @@ def test_query_rag_service_is_not_ready_returns_503(unit_client):
 
 
 def test_query_returns_200(unit_client, mocker):
+    timings = TimingBreakdown(
+        retrieval_ms=10,
+        reranking_ms=20,
+        prompt_ms=2,
+        generation_ms=100,
+        total_ms=132,
+    )
+    chunk_relevancy = ChunkRelevancyIndex.HIGH
+
     rag_data = RagData(
         request_id="test_request_id",
         answer="answer",
         contexts=["ctx1", "ctx2"],
         docs=[Mock(spec=Document)],
+        timings=timings,
+        chunk_relevancy=chunk_relevancy,
     )
 
     mocker.patch.object(
@@ -129,3 +141,5 @@ def test_query_returns_200(unit_client, mocker):
     assert "generated_at" in data.keys()
     assert data["answer"] == rag_data.answer
     assert len(data["sources"]) == len(sources)
+    assert data["timings"] == timings.model_dump()
+    assert data["chunk_relevancy"] == chunk_relevancy

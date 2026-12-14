@@ -76,6 +76,6 @@ def query(
         generated_at=format_datetime(datetime.now(timezone.utc)),
         answer=rag_data.answer,
         timings=rag_data.timings,
-        chunks_relevancy=rag_data.chunks_relevancy,
+        chunk_relevancy=rag_data.chunk_relevancy,
         sources=build_sources(rag_data.docs),
     )

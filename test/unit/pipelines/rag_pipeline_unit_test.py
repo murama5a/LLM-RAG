@@ -1,48 +1,79 @@
 import pytest
+import re
 from unittest.mock import Mock
 
 from langchain_core.documents import Document
 from langchain_core.messages import AIMessage
 
+from src.core.enums import ChunkRelevancyIndex
 from src.core.exceptions import NotFoundError
 from src.core.settings import settings
 from src.pipelines.rag.schemas import RagData
 from src.pipelines.rag.service import RagPipeline
+from src.services.generator.schemas import GenerationData
 from src.services.generator.service import GeneratorService
 from src.services.evaluation.service import EvaluationService
 from src.services.model_registry.service import ModelRegistryService
+from src.services.retrieval.schemas import RetrievalData
 from src.services.retrieval.service import RetrievalService
 from src.services.vectorstore.service import VectorstoreService
 
 
 @pytest.mark.parametrize(
-    "prompt",
-    ["definitely_existing_prompt.csv", None],
+    "reranker_score, chunk_relevancy_index",
+    [
+        (0.999, ChunkRelevancyIndex.HIGH),
+        (0.3, ChunkRelevancyIndex.MEDIUM),
+    ],
     ids=[
-        "prompt_is_not_none",
-        "prompt_is_none",
+        "high_reranker_score",
+        "low_reranker_score_high_relative_score",
     ]
 )
-def test_run_returns_rag_data(mocker, prompt):
+def test_run_returns_rag_data_context_relevancy_is_not_low(
+    reranker_score,
+    chunk_relevancy_index,
+    mocker,
+):
     default_prompt = "test_active_prompt"
     mocker.patch.object(settings, "active_prompt", default_prompt)
 
-    docs = [Document(page_content="reranked_chunk")]
+    retrieval_data = RetrievalData(
+        docs=[
+            Document(
+                page_content="reranked_chunk",
+                metadata={
+                    "reranker_score": reranker_score,
+                    "relative_score": 0.999,
+                }
+            )
+        ],
+        retrieval_ms=10,
+        reranking_ms=20,
+        total_ms=30,
+    )
 
     retrieval_mocker = mocker.patch.object(
         RetrievalService,
         "retrieve_top_k_reranked_chunks",
-        return_value=docs
+        return_value=retrieval_data
     )
 
     mock_message = Mock(spec=AIMessage)
     mock_message.id = "test_request_id"
     mock_message.content = "answer"
 
+    generation_data = GenerationData(
+        response=mock_message,
+        prompt_ms=2,
+        generation_ms=10,
+        total_ms=12,
+    )
+
     generator_mocker = mocker.patch.object(
         GeneratorService,
         "generate_answer",
-        return_value=mock_message
+        return_value=generation_data
     )
 
     model_registry_mock = Mock(spec=ModelRegistryService)
@@ -66,7 +97,7 @@ def test_run_returns_rag_data(mocker, prompt):
         question="question",
         top_k_retrieve=50,
         top_k_final=5,
-        prompt=prompt,
+        prompt=None,
         reasoning=False,
     )
 
@@ -78,8 +109,8 @@ def test_run_returns_rag_data(mocker, prompt):
 
     generator_mocker.assert_called_once_with(
         query="question",
-        reranked_docs=docs,
-        prompt=prompt or default_prompt,
+        reranked_docs=retrieval_data.docs,
+        prompt=default_prompt,
         reasoning=False,
     )
 
@@ -87,8 +118,101 @@ def test_run_returns_rag_data(mocker, prompt):
 
     assert rag_data.request_id == mock_message.id
     assert rag_data.answer == mock_message.content
-    assert rag_data.contexts == [doc.page_content for doc in docs]
-    assert rag_data.docs == docs
+    assert rag_data.contexts == [
+        doc.page_content for doc in retrieval_data.docs
+    ]
+    assert rag_data.docs == retrieval_data.docs
+
+    assert rag_data.timings.retrieval_ms == retrieval_data.retrieval_ms
+    assert rag_data.timings.reranking_ms == retrieval_data.reranking_ms
+
+    assert rag_data.timings.prompt_ms == generation_data.prompt_ms
+    assert rag_data.timings.generation_ms == generation_data.generation_ms
+
+    assert rag_data.timings.total_ms == (
+        retrieval_data.total_ms + generation_data.total_ms
+    )
+
+    assert rag_data.chunk_relevancy == chunk_relevancy_index
+
+
+def test_run_returns_rag_data_context_relevancy_is_low(mocker):
+    default_prompt = "test_active_prompt"
+    mocker.patch.object(settings, "active_prompt", default_prompt)
+
+    retrieval_data = RetrievalData(
+        docs=[
+            Document(
+                page_content="reranked_chunk",
+                metadata={
+                    "reranker_score": 0.09,
+                    "relative_score": 0.2,
+                }
+            )
+        ],
+        retrieval_ms=10,
+        reranking_ms=20,
+        total_ms=30,
+    )
+
+    retrieval_mocker = mocker.patch.object(
+        RetrievalService,
+        "retrieve_top_k_reranked_chunks",
+        return_value=retrieval_data
+    )
+
+    model_registry_mock = Mock(spec=ModelRegistryService)
+
+    generator_service = GeneratorService(
+        model_registry_service=model_registry_mock,
+    )
+
+    retrieval_service = RetrievalService(
+        vectorstore_service=Mock(spec=VectorstoreService),
+        model_registry_service=model_registry_mock,
+    )
+
+    service = RagPipeline(
+        retrieval_service=retrieval_service,
+        generator_service=generator_service,
+        evaluation_service=Mock(spec=EvaluationService),
+    )
+
+    rag_data = service.run(
+        question="question",
+        top_k_retrieve=50,
+        top_k_final=5,
+        prompt=None,
+        reasoning=False,
+    )
+
+    retrieval_mocker.assert_called_once_with(
+        query="question",
+        k_retrieved=50,
+        top_k_reranked=5,
+    )
+
+    assert isinstance(rag_data, RagData)
+
+    assert re.fullmatch(
+        r"^lc_run--[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}-0$",
+        rag_data.request_id
+    ) is not None
+
+    assert rag_data.answer == "В контексте нет ответа."
+    assert rag_data.contexts == [
+        doc.page_content for doc in retrieval_data.docs
+    ]
+    assert rag_data.docs == retrieval_data.docs
+
+    assert rag_data.timings.retrieval_ms == retrieval_data.retrieval_ms
+    assert rag_data.timings.reranking_ms == retrieval_data.reranking_ms
+
+    assert rag_data.timings.prompt_ms == 0
+    assert rag_data.timings.generation_ms == 0
+    assert rag_data.timings.total_ms == retrieval_data.total_ms
+
+    assert rag_data.chunk_relevancy == ChunkRelevancyIndex.LOW
 
 
 @pytest.mark.asyncio

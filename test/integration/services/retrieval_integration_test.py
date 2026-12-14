@@ -79,23 +79,36 @@ def test_retrieve_top_k_reranked_chunks_returns_reranked_chunks(
     k_retrieved = 3
     top_k_reranked = 2
 
-    result = service.retrieve_top_k_reranked_chunks(
+    retrieval_data = service.retrieve_top_k_reranked_chunks(
         query=query,
         k_retrieved=k_retrieved,
         top_k_reranked=top_k_reranked,
     )
 
-    assert len(result) == top_k_reranked
-    assert [c.page_content for c in result] == ["content_c", "content_a"]
+    assert isinstance(retrieval_data.retrieval_ms, int)
+    assert retrieval_data.retrieval_ms >= 0
 
-    assert result[0].metadata.get("reranker_score") == pytest.approx(
+    assert isinstance(retrieval_data.reranking_ms, int)
+    assert retrieval_data.reranking_ms >= 0
+
+    assert isinstance(retrieval_data.total_ms, int)
+    assert retrieval_data.total_ms == (
+        retrieval_data.retrieval_ms + retrieval_data.reranking_ms
+    )
+
+    docs = retrieval_data.docs
+
+    assert len(docs) == top_k_reranked
+    assert [c.page_content for c in docs] == ["content_c", "content_a"]
+
+    assert docs[0].metadata.get("reranker_score") == pytest.approx(
         max_score
     )
-    assert result[0].metadata.get("relative_score") == pytest.approx(1.0)
+    assert docs[0].metadata.get("relative_score") == pytest.approx(1.0)
 
-    assert result[1].metadata.get("reranker_score") == pytest.approx(
+    assert docs[1].metadata.get("reranker_score") == pytest.approx(
         next_max_score
     )
-    assert result[1].metadata.get("relative_score") == pytest.approx(
+    assert docs[1].metadata.get("relative_score") == pytest.approx(
         next_max_score / max_score
     )

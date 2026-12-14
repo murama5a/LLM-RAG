@@ -51,7 +51,7 @@ class RagPipeline:
                 reranking_ms=retrieval_data.reranking_ms,
                 total_ms=retrieval_data.total_ms,
             ),
-            chunks_relevancy=ChunkRelevancyIndex.LOW,
+            chunk_relevancy=ChunkRelevancyIndex.LOW,
         )
 
         if max_score < settings.reranking.low_threshold:
@@ -104,7 +104,7 @@ class RagPipeline:
                     + generation_data.total_ms
                 )
             ),
-            chunks_relevancy=relevancy_index,
+            chunk_relevancy=relevancy_index,
         )
 
     async def run_evaluation(

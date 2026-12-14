@@ -1,6 +1,7 @@
 from dataclasses import asdict
 
-from src.api.v1.dto.health import ServiceStatus, ServiceCheck
+from src.api.v1.dto.health import ServiceCheck
+from src.core.enums import ServiceStatus
 from src.services.ingestion.schemas import IngestionInfo
 from src.services.model_registry.schemas import (
     HuggingfaceInfo,

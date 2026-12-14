@@ -155,7 +155,7 @@ def test_generate_reference_map_index_not_loaded_raises_service_error(
 
     with pytest.raises(ServiceError) as error:
         service.generate_reference_map(
-            path="test_data.csv",
+            path=tmp_path / "test_data.csv",
             chunks_range=200,
             testset_size=10,
         )

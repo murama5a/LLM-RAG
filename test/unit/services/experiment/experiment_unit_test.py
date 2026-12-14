@@ -10,6 +10,8 @@ from langfuse.experiment import EvaluatorFunction, TaskFunction
 from ragas.embeddings import BaseRagasEmbedding
 from ragas.llms import InstructorBaseRagasLLM
 
+from src.api.v1.dto.query import TimingBreakdown
+from src.core.enums import ChunkRelevancyIndex
 from src.core.exceptions import NotFoundError, ServiceError
 from src.pipelines.rag.service import RagData, RagPipeline
 from src.services.evaluation.service import EvaluationService
@@ -244,6 +246,14 @@ def test_make_rag_task_returns_answer_and_contexts(mocker, prompt, reasoning):
         answer="answer",
         contexts=["ctx1", "ctx2"],
         docs=[Mock()],
+        timings=TimingBreakdown(
+            retrieval_ms=10,
+            reranking_ms=20,
+            prompt_ms=2,
+            generation_ms=200,
+            total_ms=232,
+        ),
+        chunk_relevancy=ChunkRelevancyIndex.HIGH,
     )
 
     service = ExperimentService(

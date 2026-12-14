@@ -7,7 +7,6 @@ from langchain_ollama import ChatOllama
 from ragas.embeddings import BaseRagasEmbedding
 from sentence_transformers import CrossEncoder
 
-from src.api.v1.dto.health import ServiceStatus
 from src.api.v1.endpoints.health.checks import (
     check_ingestion_service,
     check_model_registry_service,
@@ -15,6 +14,7 @@ from src.api.v1.endpoints.health.checks import (
     check_vectorstore,
     compute_overall_status,
 )
+from src.core.enums import ServiceStatus
 from src.services.ingestion.service import IngestionService
 from src.services.model_registry.service import ModelRegistryService
 from src.services.vectorstore.service import VectorstoreService
