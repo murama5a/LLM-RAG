@@ -1,13 +1,8 @@
-from enum import Enum
 from typing import Any
 
 from pydantic import BaseModel
 
-
-class ServiceStatus(str, Enum):
-    OK = "healthy"
-    DEGRADED = "degraded"
-    FAIL = "unhealthy"
+from src.core.enums import ServiceStatus
 
 
 class ServiceCheck(BaseModel):

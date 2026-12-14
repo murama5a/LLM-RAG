@@ -22,6 +22,10 @@ evaluation_embeddings:
 reranking:
   model: BAAI/bge-reranker-v2-m3
   top_k_final: 5
+  strong_threshold: 0.5
+  borderline_threshold: 0.3
+  low_threshold: 0.1
+  relative_threshold: 0.5
 
 retrieval:
   top_k_retrieve: 50

@@ -37,6 +37,10 @@ class EvaluationEmbeddingsSettings(BaseModel):
 class RerankingSettings(BaseModel):
     model: str = Field(default="BAAI/bge-reranker-v2-m3")
     top_k_final: int = Field(default=5)
+    strong_threshold: float = Field(default=0.5)
+    borderline_threshold: float = Field(default=0.3)
+    low_threshold: float = Field(default=0.1)
+    relative_threshold: float = Field(default=0.5)
 
 
 class RetrievalSettings(BaseModel):

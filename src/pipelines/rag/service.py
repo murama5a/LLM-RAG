@@ -1,5 +1,7 @@
 import uuid
 
+from src.api.v1.dto.query import TimingBreakdown
+from src.core.enums import ChunkRelevancyIndex
 from src.core.exceptions import NotFoundError
 from src.core.settings import settings
 from src.pipelines.rag.schemas import RagData
@@ -28,26 +30,81 @@ class RagPipeline:
         reasoning: bool | None = None,
         prompt: str | None = None,
     ) -> RagData:
-        sorted_chunks = self.retrieval_service.retrieve_top_k_reranked_chunks(
+        retrieval_data = self.retrieval_service.retrieve_top_k_reranked_chunks(
             query=question,
             k_retrieved=top_k_retrieve,
             top_k_reranked=top_k_final,
         )
 
+        sorted_chunks = retrieval_data.docs
+        max_score = sorted_chunks[0].metadata.get("reranker_score", 0.0)
+
+        request_id = f"lc_run--{uuid.uuid4()}-0"
+
+        low_relevancy_context_response = RagData(
+            request_id=request_id,
+            answer="В контексте нет ответа.",
+            contexts=[doc.page_content for doc in sorted_chunks],
+            docs=sorted_chunks,
+            timings=TimingBreakdown(
+                retrieval_ms=retrieval_data.retrieval_ms,
+                reranking_ms=retrieval_data.reranking_ms,
+                total_ms=retrieval_data.total_ms,
+            ),
+            chunks_relevancy=ChunkRelevancyIndex.LOW,
+        )
+
+        if max_score < settings.reranking.low_threshold:
+            return low_relevancy_context_response
+
+        strong_sources = [
+            doc for doc in sorted_chunks
+            if doc.metadata.get("reranker_score", 0.0) >= settings.reranking.strong_threshold
+        ]
+
+        if strong_sources:
+            borderline = [
+                doc for doc in sorted_chunks
+                if doc.metadata["reranker_score"] >= settings.reranking.borderline_threshold
+                and doc not in strong_sources
+            ]
+
+            context_docs = (strong_sources + borderline)[:top_k_final]
+
+            relevancy_index = ChunkRelevancyIndex.HIGH
+        else:
+            context_docs = [
+                doc for doc in sorted_chunks
+                if doc.metadata["relative_score"] >= settings.reranking.relative_threshold
+            ][:top_k_final]
+
+            relevancy_index = ChunkRelevancyIndex.MEDIUM
+
         active_prompt = prompt or settings.active_prompt
 
-        response = self.generator_service.generate_answer(
+        generation_data = self.generator_service.generate_answer(
             query=question,
-            reranked_docs=sorted_chunks,
+            reranked_docs=context_docs,
             prompt=active_prompt,
             reasoning=reasoning,
         )
 
         return RagData(
-            request_id=response.id or f"lc_run--{uuid.uuid4()}-0",
-            answer=str(response.content),
-            contexts=[doc.page_content for doc in sorted_chunks],
-            docs=sorted_chunks,
+            request_id=generation_data.response.id or request_id,
+            answer=str(generation_data.response.content),
+            contexts=[doc.page_content for doc in context_docs],
+            docs=context_docs,
+            timings=TimingBreakdown(
+                retrieval_ms=retrieval_data.retrieval_ms,
+                reranking_ms=retrieval_data.reranking_ms,
+                prompt_ms=generation_data.prompt_ms,
+                generation_ms=generation_data.generation_ms,
+                total_ms=(
+                    retrieval_data.total_ms
+                    + generation_data.total_ms
+                )
+            ),
+            chunks_relevancy=relevancy_index,
         )
 
     async def run_evaluation(

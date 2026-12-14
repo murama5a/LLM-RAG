@@ -1,4 +1,5 @@
 import logging
+import time
 from pathlib import Path
 
 from langchain_core.documents import Document
@@ -6,6 +7,7 @@ from langfuse import observe, get_client
 
 from src.core.exceptions import ServiceError
 from src.services.model_registry.service import ModelRegistryService
+from src.services.retrieval.schemas import RetrievalData
 from src.services.vectorstore.service import VectorstoreService
 
 logger = logging.getLogger(__name__)
@@ -99,12 +101,16 @@ class RetrievalService:
         query: str,
         k_retrieved: int,
         top_k_reranked: int,
-    ) -> list[Document]:
+    ) -> RetrievalData:
+        start = time.perf_counter()
+
         try:
             top_k_results = self._retrieve_top_k_results(
                 query=query,
                 k_retrieved=k_retrieved,
             )
+
+            retrieval_ms = round((time.perf_counter() - start) * 1000)
         except ConnectionError:
             raise ServiceError(
                 status_code=503,
@@ -112,8 +118,19 @@ class RetrievalService:
                 code="OLLAMA_UNAVAILABLE",
             )
 
-        return self._rerank_chunks(
+        start = time.perf_counter()
+
+        reranked_docs = self._rerank_chunks(
             query=query,
             chunks=top_k_results,
             top_k_reranked=top_k_reranked,
+        )
+
+        reranking_ms = round((time.perf_counter() - start) * 1000)
+
+        return RetrievalData(
+            docs=reranked_docs,
+            retrieval_ms=retrieval_ms,
+            reranking_ms=reranking_ms,
+            total_ms=retrieval_ms + reranking_ms,
         )

@@ -1,12 +1,13 @@
-from collections.abc import Iterator
+import time
 from functools import lru_cache
 
 from langchain_core.documents import Document
-from langchain_core.messages import AIMessage, BaseMessage
+from langchain_core.messages import BaseMessage
 from langfuse.langchain import CallbackHandler
 
 from src.core.exceptions import ServiceError
 from src.core.prompts.loader import load_prompt
+from src.services.generator.schemas import GenerationData
 from src.services.model_registry.service import ModelRegistryService
 
 
@@ -43,7 +44,7 @@ class GeneratorService:
         reranked_docs: list[Document],
         prompt: str,
         reasoning: bool | None,
-    ) -> AIMessage:
+    ) -> GenerationData:
         llm = self.model_registry_service.generation_llm
 
         if llm is None:
@@ -52,6 +53,8 @@ class GeneratorService:
                 "generation LLM is unavailable",
                 "GENERATION_LLM_NOT_READY",
             )
+
+        start = time.perf_counter()
 
         messages = self._prepare_messages(
             query=query,
@@ -59,14 +62,20 @@ class GeneratorService:
             reranked_docs=reranked_docs,
         )
 
+        prompt_ms = round((time.perf_counter() - start) * 1000)
+
         try:
-            return llm.invoke(
+            start = time.perf_counter()
+
+            response = llm.invoke(
                 input=messages,
                 config={
                     "callbacks": [_get_handler()]
                 },
                 reasoning=reasoning,
             )
+
+            generation_ms = round((time.perf_counter() - start) * 1000)
         except ConnectionError:
             raise ServiceError(
                 status_code=503,
@@ -74,35 +83,9 @@ class GeneratorService:
                 code="OLLAMA_UNAVAILABLE",
             )
 
-    def stream_answer(
-        self,
-        query: str,
-        reranked_docs: list[Document],
-        prompt: str,
-        reasoning: bool | None,
-    ) -> Iterator[str]:
-        llm = self.model_registry_service.generation_llm
-
-        if llm is None:
-            raise ServiceError(
-                503,
-                "generation LLM is unavailable",
-                "GENERATION_LLM_NOT_READY",
-            )
-
-        messages = self._prepare_messages(
-            query=query,
-            prompt=prompt,
-            reranked_docs=reranked_docs
+        return GenerationData(
+            response=response,
+            prompt_ms=prompt_ms,
+            generation_ms=generation_ms,
+            total_ms=prompt_ms + generation_ms,
         )
-
-        try:
-            for chunk in llm.stream(input=messages, reasoning=reasoning):
-                if isinstance(chunk.content, str) and chunk.content:
-                    yield chunk.content
-        except ConnectionError:
-            raise ServiceError(
-                status_code=503,
-                detail="generation LLM provider is unavailable",
-                code="OLLAMA_UNAVAILABLE",
-            )

@@ -2,7 +2,8 @@ from dataclasses import asdict
 
 import langfuse
 
-from src.api.v1.dto.health import ServiceCheck, ServiceStatus
+from src.api.v1.dto.health import ServiceCheck
+from src.core.enums import ServiceStatus
 from src.services.ingestion.service import IngestionService
 from src.services.model_registry.service import ModelRegistryService
 from src.services.vectorstore.service import VectorstoreService

@@ -1,5 +1,7 @@
 from pydantic import BaseModel, ConfigDict, Field
 
+from src.core.enums import ChunkRelevancyIndex
+
 
 class QueryRequest(BaseModel):
     question: str = Field(min_length=1, max_length=2000)
@@ -18,8 +20,18 @@ class Source(BaseModel):
     chunk: str
 
 
+class TimingBreakdown(BaseModel):
+    retrieval_ms: int = Field(ge=0, default=0)
+    reranking_ms: int = Field(ge=0, default=0)
+    prompt_ms: int = Field(ge=0, default=0)
+    generation_ms: int = Field(ge=0, default=0)
+    total_ms: int = Field(ge=0, default=0)
+
+
 class QueryResponse(BaseModel):
     request_id: str
-    generated_at: str
     answer: str
+    generated_at: str
+    timings: TimingBreakdown
+    chunks_relevancy: ChunkRelevancyIndex
     sources: list[Source]
