@@ -10,12 +10,12 @@ def pytest_collection_modifyitems(items):
 
         adjacent = set(zip(parts, parts[1:]))
 
-        if ("test", "unit") in adjacent:
+        if ("tests", "unit") in adjacent:
             item.add_marker(pytest.mark.unit)
-        elif ("test", "e2e") in adjacent:
+        elif ("tests", "e2e") in adjacent:
             item.add_marker(pytest.mark.e2e)
             item.add_marker(pytest.mark.slow)
-        elif ("test", "integration") in adjacent:
+        elif ("tests", "integration") in adjacent:
             item.add_marker(pytest.mark.integration)
 
 

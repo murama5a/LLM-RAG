@@ -8,18 +8,17 @@ aiohappyeyeballs==2.7.1
     # via aiohttp
 aiohttp==3.14.5
     # via
-    #   fsspec
     #   instructor
     #   langchain-community
 aiosignal==1.4.0
     # via aiohttp
-annotated-doc==0.0.5
+annotated-doc==0.0.7
     # via
     #   fastapi
     #   typer
 annotated-types==0.8.0
     # via pydantic
-anyio==4.15.1
+anyio==4.16.0
     # via
     #   httpx
     #   httpx2
@@ -32,19 +31,23 @@ attrs==26.1.0
     # via aiohttp
 backoff==2.2.1
     # via langfuse
-certifi==2026.10.23
+cachetools==8.0.2
+    # via -r requirements.in
+certifi==2026.11.20
     # via
     #   httpcore
     #   httpx
     #   langchain-core
+    #   langchain-openai
     #   requests
-charset-normalizer==3.5.2
+charset-normalizer==3.5.3
     # via requests
-click==8.5.0
+click==8.5.1
     # via
     #   huggingface-hub
+    #   instructor
     #   uvicorn
-cloudpickle==3.1.2
+cloudpickle==3.1.3
     # via joblib
 colorama==0.4.6
     # via
@@ -52,7 +55,7 @@ colorama==0.4.6
     #   typer
 dataclasses-json==0.6.7
     # via langchain-community
-datasets==5.1.0
+datasets==5.2.0
     # via ragas
 dill==0.4.1
     # via
@@ -61,16 +64,14 @@ dill==0.4.1
 diskcache==5.6.3
     # via ragas
 distro==1.9.0
-    # via
-    #   langsmith
-    #   openai
-docstring-parser==0.16
+    # via langsmith
+docstring-parser==0.18.0
     # via instructor
 faiss-cpu==1.15.1
     # via -r requirements.in
 fastapi==0.148.0
     # via -r requirements.in
-filelock==4.2.4
+filelock==4.5.3
     # via
     #   datasets
     #   huggingface-hub
@@ -79,7 +80,7 @@ frozenlist==1.8.0
     # via
     #   aiohttp
     #   aiosignal
-fsspec[http]==2026.7.0
+fsspec==2026.9.0
     # via
     #   datasets
     #   huggingface-hub
@@ -91,64 +92,71 @@ h11==0.16.0
     #   httpcore
     #   httpcore2
     #   uvicorn
-hf-xet==1.8.0
+hf-xet==1.8.2
     # via huggingface-hub
 httpcore==1.0.9
     # via httpx
-httpcore2==2.16.0
+httpcore2==2.18.1
     # via httpx2
-httpx==0.28.1
+httpx==0.29.0
     # via
     #   huggingface-hub
+    #   instructor
     #   langchain-core
     #   langfuse
     #   langgraph-sdk
     #   ollama
-    #   openai
 httpx-sse==0.4.3
     # via langchain-community
-httpx2==2.16.0
-    # via langsmith
+httpx2==2.18.1
+    # via
+    #   langsmith
+    #   openai
 huggingface-hub==1.33.0
     # via
     #   datasets
-    #   langchain-huggingface
     #   sentence-transformers
     #   tokenizers
     #   transformers
-idna==3.20
+idna==3.22
     # via
     #   anyio
     #   httpx
     #   httpx2
+    #   instructor
     #   requests
     #   yarl
-instructor==1.3.2
+instructor==1.18.0
     # via ragas
 jinja2==3.1.6
-    # via torch
+    # via
+    #   instructor
+    #   torch
 jiter==0.18.0
-    # via openai
+    # via
+    #   instructor
+    #   openai
 joblib==1.6.0
     # via scikit-learn
-jsonpatch==1.38
+jsonpatch==1.49
     # via langchain-core
-jsonpointer==3.6
-    # via jsonpatch
-langchain==1.4.7
+jsonpointer==3.12
+    # via
+    #   jsonpatch
+    #   langchain-core
+langchain==1.6.0
     # via ragas
-langchain-classic==1.0.8
+langchain-classic==1.1.0
     # via langchain-community
 langchain-community==0.4.1
     # via
     #   -r requirements.in
     #   ragas
-langchain-core==1.7.3
+langchain-core==1.9.4
     # via
     #   langchain
     #   langchain-classic
     #   langchain-community
-    #   langchain-huggingface
     #   langchain-ollama
     #   langchain-openai
     #   langchain-text-splitters
@@ -157,13 +165,11 @@ langchain-core==1.7.3
     #   langgraph-prebuilt
     #   langgraph-sdk
     #   ragas
-langchain-huggingface==1.2.3
-    # via -r requirements.in
 langchain-ollama==1.1.0
     # via -r requirements.in
-langchain-openai==1.1.9
+langchain-openai==1.8.9
     # via ragas
-langchain-protocol==0.0.20
+langchain-protocol==0.0.22
     # via
     #   langchain-core
     #   langgraph-sdk
@@ -173,22 +179,22 @@ langchain-text-splitters==1.1.3
     #   langchain-classic
 langfuse==5.0.4
     # via -r requirements.in
-langgraph==1.2.18
+langgraph==1.3.3
     # via langchain
-langgraph-checkpoint==4.3.1
+langgraph-checkpoint==4.3.2
     # via
     #   langgraph
     #   langgraph-prebuilt
-langgraph-prebuilt==1.1.1
+langgraph-prebuilt==1.1.3
     # via langgraph
-langgraph-sdk==0.4.10
+langgraph-sdk==0.4.17
     # via langgraph
-langsmith==0.14.16
+langsmith==0.16.12
     # via
     #   langchain-classic
     #   langchain-community
     #   langchain-core
-markdown-it-py==4.2.0
+markdown-it-py==4.3.0
     # via rich
 markupsafe==3.0.4
     # via jinja2
@@ -196,6 +202,10 @@ marshmallow==3.26.2
     # via dataclasses-json
 mdurl==0.1.2
     # via markdown-it-py
+meteorjson==3.13.0
+    # via
+    #   langgraph-sdk
+    #   langsmith
 mpmath==1.3.0
     # via sympy
 multidict==7.2.1
@@ -204,9 +214,9 @@ multidict==7.2.1
     #   yarl
 multiprocess==0.70.19
     # via datasets
-mypy-extensions==1.1.0
+mypy-extensions==1.2.0
     # via typing-inspect
-narwhals==2.28.0
+narwhals==2.31.0
     # via scikit-learn
 nest-asyncio==1.6.0
     # via ragas
@@ -214,7 +224,7 @@ networkx==3.7
     # via
     #   ragas
     #   torch
-numpy==2.5.4
+numpy==2.5.5
     # via
     #   datasets
     #   faiss-cpu
@@ -226,14 +236,14 @@ numpy==2.5.4
     #   scipy
     #   sentence-transformers
     #   transformers
-ollama==0.6.3
+ollama==0.6.5
     # via langchain-ollama
-openai==1.109.1
+openai==3.69.0
     # via
     #   instructor
     #   langchain-openai
     #   ragas
-opentelemetry-api==1.45.2
+opentelemetry-api==1.46.1
     # via
     #   fastapi
     #   langfuse
@@ -241,32 +251,28 @@ opentelemetry-api==1.45.2
     #   opentelemetry-exporter-otlp-proto-http
     #   opentelemetry-sdk
     #   opentelemetry-semantic-conventions
-opentelemetry-exporter-http-transport[requests]==0.66b2
+opentelemetry-exporter-http-transport[requests]==0.67b1
     # via opentelemetry-exporter-otlp-proto-http
-opentelemetry-exporter-otlp-common==0.66b2
+opentelemetry-exporter-otlp-common==0.67b1
     # via opentelemetry-exporter-otlp-proto-http
-opentelemetry-exporter-otlp-proto-common==1.45.2
+opentelemetry-exporter-otlp-proto-common==1.46.1
     # via opentelemetry-exporter-otlp-proto-http
-opentelemetry-exporter-otlp-proto-http==1.45.2
+opentelemetry-exporter-otlp-proto-http==1.46.1
     # via langfuse
-opentelemetry-proto==1.45.2
+opentelemetry-proto==1.46.1
     # via
     #   opentelemetry-exporter-otlp-proto-common
     #   opentelemetry-exporter-otlp-proto-http
-opentelemetry-sdk==1.45.2
+opentelemetry-sdk==1.46.1
     # via
     #   langfuse
     #   opentelemetry-exporter-otlp-common
     #   opentelemetry-exporter-otlp-proto-http
-opentelemetry-semantic-conventions==0.66b2
+opentelemetry-semantic-conventions==0.67b1
     # via opentelemetry-sdk
-orjson==3.13.0
-    # via
-    #   langgraph-sdk
-    #   langsmith
-ormsgpack==1.13.0
+ormsgpack==1.13.1
     # via langgraph-checkpoint
-packaging==26.3
+packaging==26.4
     # via
     #   datasets
     #   faiss-cpu
@@ -276,7 +282,7 @@ packaging==26.3
     #   langsmith
     #   marshmallow
     #   transformers
-pandas==3.1.0
+pandas==3.1.2
     # via datasets
 pillow==13.0.0
     # via ragas
@@ -284,13 +290,13 @@ propcache==0.5.4
     # via
     #   aiohttp
     #   yarl
-protobuf==7.36.2
+protobuf==7.37.0
     # via
     #   googleapis-common-protos
     #   opentelemetry-proto
-pyarrow==26.0.0
+pyarrow==26.0.1
     # via datasets
-pydantic==2.14.2
+pydantic==2.14.4
     # via
     #   fastapi
     #   instructor
@@ -304,7 +310,8 @@ pydantic==2.14.2
     #   openai
     #   pydantic-settings
     #   ragas
-pydantic-core==2.50.2
+    #   typer
+pydantic-core==2.50.5
     # via
     #   instructor
     #   pydantic
@@ -316,7 +323,7 @@ pygments==2.21.0
     # via rich
 pypdf==6.20.0
     # via -r requirements.in
-python-dateutil==3.0.0
+python-dateutil==4.0.0
     # via pandas
 python-dotenv==1.2.4
     # via pydantic-settings
@@ -333,12 +340,14 @@ ragas==0.4.3
     # via -r requirements.in
 rapidfuzz==3.14.6
     # via -r requirements.in
-regex==2026.9.29
+regex==2026.12.10
     # via
+    #   instructor
     #   tiktoken
     #   transformers
 requests==2.34.2
     # via
+    #   instructor
     #   langchain-classic
     #   langchain-community
     #   langsmith
@@ -348,14 +357,14 @@ requests==2.34.2
     #   tiktoken
 requests-toolbelt==1.0.0
     # via langsmith
-rich==13.9.4
+rich==15.0.0
     # via
     #   instructor
     #   ragas
     #   typer
 safetensors==0.8.0
     # via transformers
-scikit-learn==1.9.1
+scikit-learn==1.10.0
     # via sentence-transformers
 scikit-network==0.33.5
     # via ragas
@@ -368,13 +377,11 @@ sentence-transformers==6.1.0
     # via -r requirements.in
 shellingham==1.5.4
     # via typer
-six==1.17.0
-    # via python-dateutil
 sniffio==1.3.1
     # via
     #   langsmith
     #   openai
-sqlalchemy==2.1.6
+sqlalchemy==2.1.10
     # via
     #   langchain-classic
     #   langchain-community
@@ -382,12 +389,12 @@ starlette==1.10.0
     # via fastapi
 sympy==1.14.0
     # via torch
-tenacity==8.5.0
+tenacity==9.2.1
     # via
     #   instructor
     #   langchain-community
     #   langchain-core
-threadpoolctl==3.7.0
+threadpoolctl==3.8.0
     # via scikit-learn
 tiktoken==0.14.0
     # via
@@ -395,24 +402,23 @@ tiktoken==0.14.0
     #   ragas
 tokenizers==0.23.3
     # via
-    #   langchain-huggingface
     #   sentence-transformers
     #   transformers
 tqdm==4.70.1
     # via
     #   datasets
     #   huggingface-hub
-    #   openai
+    #   instructor
     #   ragas
     #   sentence-transformers
     #   transformers
-transformers==5.22.1
+transformers==5.24.1
     # via sentence-transformers
 truststore==0.10.5
     # via
     #   httpcore2
     #   httpx2
-typer==0.27.3
+typer==0.29.3
     # via
     #   instructor
     #   ragas
@@ -445,7 +451,7 @@ typing-extensions==4.16.0
     #   typing-inspection
 typing-inspect==0.9.0
     # via dataclasses-json
-typing-inspection==0.4.4
+typing-inspection==0.4.5
     # via
     #   fastapi
     #   pydantic
@@ -455,27 +461,29 @@ tzdata==2026.6
     #   pandas
     #   python-dateutil
 urllib3==2.8.0
-    # via requests
-uuid-utils==0.19.0
+    # via
+    #   instructor
+    #   requests
+uuid-utils==0.20.0
     # via
     #   langchain-core
     #   langsmith
 uvicorn==0.54.0
     # via -r requirements.in
-websockets==17.3
+websockets==17.4
     # via
     #   langgraph-sdk
     #   langsmith
 wrapt==2.5.2
     # via langfuse
-xxhash==4.0.2
+xxhash==4.1.0
     # via
     #   datasets
     #   langgraph
     #   langsmith
 yarl==1.25.1
     # via aiohttp
-zstandard==0.25.0
+zstandard==0.26.0
     # via langsmith
 
 # The following packages are considered to be unsafe in a requirements file:

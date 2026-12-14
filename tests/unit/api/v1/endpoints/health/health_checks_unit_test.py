@@ -18,7 +18,7 @@ from src.core.enums import ServiceStatus
 from src.services.ingestion.service import IngestionService
 from src.services.model_registry.service import ModelRegistryService
 from src.services.vectorstore.service import VectorstoreService
-from test.unit.api.v1.endpoints.health.test_data import (
+from tests.unit.api.v1.endpoints.health.test_data import (
     IDS_OVERALL_STATUS,
     INGESTION_INFO_NO_SOURCES_AVAILABLE,
     INGESTION_INFO_SOURCES_AVAILABLE,
