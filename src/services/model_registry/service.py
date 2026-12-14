@@ -195,6 +195,9 @@ class ModelRegistryService:
         self,
         batch_size: int | None,
     ) -> CacheBackedEmbeddings | None:
+        """
+        Создает новый экземпляр эмбеддингов с указанным ``batch_size``
+        """
         return self._get_generation_embeddings(batch_size=batch_size)
 
     def ollama_info(self, model_name: str) -> OllamaInfo | None:
@@ -247,6 +250,12 @@ class ModelRegistryService:
             )
 
     def info(self) -> ModelRegistryInfo:
+        """
+        Возвращает метаданные всех моделей для ``/health``
+
+        ``None`` в значении поля сигнализирует о том, что модель 
+        недоступна (не загружена или не инициализирована) 
+        """
         return ModelRegistryInfo(
             generation_llm=self.ollama_info(
                 settings.llm.generation.model

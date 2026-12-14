@@ -1,4 +1,4 @@
-from fastapi import APIRouter, Depends
+from fastapi import APIRouter
 
 from src.api.v1.dto.health import HealthResponse
 from src.api.v1.endpoints.health.checks import (
@@ -9,13 +9,10 @@ from src.api.v1.endpoints.health.checks import (
     compute_overall_status,
 )
 from src.core.dependencies import (
-    get_ingestion_service,
-    get_model_registry_service,
-    get_vectorstore_service,
+    IngestionServiceDep,
+    ModelRegistryServiceDep,
+    VectorstoreServiceDep,
 )
-from src.services.ingestion.service import IngestionService
-from src.services.model_registry.service import ModelRegistryService
-from src.services.vectorstore.service import VectorstoreService
 
 router = APIRouter(tags=["health"])
 
@@ -26,13 +23,9 @@ router = APIRouter(tags=["health"])
     response_model_exclude_none=True,
 )
 def health(
-    ingestion_service: IngestionService = Depends(get_ingestion_service),
-    model_registry_service: ModelRegistryService = Depends(
-        get_model_registry_service
-    ),
-    vectorstore_service: VectorstoreService = Depends(
-        get_vectorstore_service
-    ),
+    ingestion_service: IngestionServiceDep,
+    model_registry_service: ModelRegistryServiceDep,
+    vectorstore_service: VectorstoreServiceDep,
 ):
     services = {
         "ingestion": check_ingestion_service(service=ingestion_service),

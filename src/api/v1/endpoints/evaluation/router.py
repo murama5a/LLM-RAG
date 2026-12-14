@@ -1,19 +1,17 @@
 from datetime import datetime, timezone
 
-from fastapi import APIRouter, Depends
+from fastapi import APIRouter
 from langfuse import get_client
 
 from src.api.v1.dto.error import ErrorResponse
 from src.api.v1.dto.evaluation import EvalRequest, EvalResponse
 from src.api.v1.mapping.evaluation import build_metrics
 from src.core.dependencies import (
-    get_evaluation_buffer_service,
-    get_rag_pipeline,
+    EvaluationBufferServiceDep,
+    RagPipelineDep,
 )
 from src.core.exceptions import ServiceError
 from src.core.settings import settings
-from src.pipelines.rag.service import RagPipeline
-from src.services.evaluation_buffer.service import EvaluationBufferService
 from src.utils.formatter import format_datetime
 
 router = APIRouter(prefix="/eval", tags=["eval"])
@@ -30,10 +28,8 @@ router = APIRouter(prefix="/eval", tags=["eval"])
 )
 async def run_eval(
     body: EvalRequest,
-    rag_pipeline: RagPipeline = Depends(get_rag_pipeline),
-    evaluation_buffer: EvaluationBufferService = Depends(
-        get_evaluation_buffer_service
-    ),
+    rag_pipeline: RagPipelineDep,
+    evaluation_buffer: EvaluationBufferServiceDep,
 ) -> EvalResponse:
     if rag_pipeline is None:
         raise ServiceError(

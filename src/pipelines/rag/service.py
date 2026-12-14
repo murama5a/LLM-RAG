@@ -30,6 +30,37 @@ class RagPipeline:
         reasoning: bool | None = None,
         prompt: str | None = None,
     ) -> RagData:
+        """
+        Запускает RAG-пайплайн: retrieval → фильтрация → генерация
+
+        Если retrieval вернул только нерелевантные чанки (max reranker_score
+        ниже ``low_threshold``), LLM не вызывается и возвращается 
+        фиксированный ответ: "В контексте нет ответа."
+
+        Args:
+            question: вопрос пользователя
+            top_k_retrieve: количество возвращаемых чанков из векторного 
+            хранилища
+            top_k_final: количество возвращаемых чанков после дополнительной 
+            фильтрации при помощи реранкера
+            reasoning: флаг reasoning для LLM, значение по умолчанию: ``None``
+            prompt: имя файла промпта (при значении по умолчанию ``None`` 
+            будет загружен промпт, указанный в ``settings.active_prompt``)
+
+        Returns:
+            ``RagData`` с ответом, контекстом, таймингами и индексом 
+            релевантности чанков: при отказе ``generation_ms=0``, 
+            ``answer="В контексте нет ответа."``, ``chunk_relevancy=low``
+
+        Raises:
+            ServiceError: если не загружен индекс, недоступен провайдер 
+            LLM/эмбеддингов (``OLLAMA_UNAVAILABLE``) или недоступен 
+            реранкер (``CROSS_ENCODER_NOT_READY``)
+
+        Note:
+            Вызывает ``GeneratorService.generate_answer`` (тратит токены LLM)
+            и создаёт трейс в Langfuse (если ``generation_llm`` доступна)
+        """
         retrieval_data = self.retrieval_service.retrieve_top_k_reranked_chunks(
             query=question,
             k_retrieved=top_k_retrieve,
@@ -112,6 +143,32 @@ class RagPipeline:
         evaluated_data: dict[str, str] | None,
         metrics: list[str] | None,
     ) -> EvaluationData:
+        """
+            Запускает оценку сгенерированного ответа на вопрос при помощи 
+            RAGAS на основе выбранного набора метрик
+
+            Args:
+                evaluated_data: данные для оценки (вопрос, ответ, контекст, 
+                референс, ``trace_id``) для запроса с уникальным значением 
+                ``request_id`` (``None`` если ``request_id`` не найден в 
+                буфере) 
+                metrics: набор метрик, согласно которым должна быть 
+                произведена оценка ответа на вопрос (при значении по умолчанию 
+                ``None`` выбирается полный набор доступных для оценки метрик)
+
+            Returns:
+                ``EvaluationData`` со значениями оценок согласно выбранным 
+                метрикам и Langfuse ``trace_id``
+
+            Raises:
+                NotFoundError: если данных для оценки нет
+                ServiceError: если LLM и/или эмбеддинги недоступны, а также 
+                если RAGAS не смог посчитать оценки (``SCORING_ERROR``)
+                BadRequestError: если среди данных для оценки отсутствуют 
+                референс (``REFERENCE_REQUIRED``) или Langfuse ``trace_id`` (
+                ``TRACE_ID_MISSING``), а также если указанные в запросе 
+                значения метрик не распознаны (``METRICS_NOT_RECOGNIZED``)
+        """
         if evaluated_data is None:
             raise NotFoundError(
                 detail="request with the provided ID not found",

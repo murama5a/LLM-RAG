@@ -1,10 +1,9 @@
-from fastapi import APIRouter, Depends
+from fastapi import APIRouter
 
 from src.api.v1.dto.index import IndexRebuildRequest, IndexRebuildResponse
 from src.api.v1.dto.error import ErrorResponse
-from src.core.dependencies import get_vectorstore_service
+from src.core.dependencies import VectorstoreServiceDep
 from src.core.settings import settings
-from src.services.vectorstore.service import VectorstoreService
 
 router = APIRouter(prefix="/index", tags=["index"])
 
@@ -19,7 +18,7 @@ router = APIRouter(prefix="/index", tags=["index"])
 )
 def rebuild_index(
     body: IndexRebuildRequest,
-    vectorstore_service: VectorstoreService = Depends(get_vectorstore_service)
+    vectorstore_service: VectorstoreServiceDep,
 ):
     chunk_size = body.chunk_size or settings.chunking.chunk_size
     chunk_overlap = body.chunk_overlap or settings.chunking.chunk_overlap

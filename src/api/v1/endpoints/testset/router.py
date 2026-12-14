@@ -1,14 +1,13 @@
 from datetime import datetime, timezone
 
-from fastapi import APIRouter, Depends
+from fastapi import APIRouter
 
 from src.api.v1.dto.error import ErrorResponse
 from src.api.v1.dto.testset import (
     TestsetGenerateRequest,
     TestsetGenerateResponse,
 )
-from src.core.dependencies import get_testset_service
-from src.services.testset.service import TestsetService
+from src.core.dependencies import TestsetServiceDep
 from src.utils.formatter import format_datetime
 
 router = APIRouter(prefix="/testset", tags=["testset"])
@@ -24,7 +23,7 @@ router = APIRouter(prefix="/testset", tags=["testset"])
 )
 def generate_testset(
     body: TestsetGenerateRequest,
-    testset_service: TestsetService = Depends(get_testset_service)
+    testset_service: TestsetServiceDep,
 ):
     testset_service.generate_reference_map(
         path=body.testset_name,

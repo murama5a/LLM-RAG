@@ -1,16 +1,15 @@
 from datetime import datetime, timezone
 
-from fastapi import APIRouter, BackgroundTasks, Depends
+from fastapi import APIRouter, BackgroundTasks
 
 from src.api.v1.dto.error import ErrorResponse
 from src.api.v1.dto.experiment import (
     ExperimentRequest,
     ExperimentResponse,
 )
-from src.core.dependencies import get_experiment_service
+from src.core.dependencies import ExperimentServiceDep
 from src.core.exceptions import ServiceError
 from src.core.settings import settings
-from src.services.experiment.service import ExperimentService
 from src.utils.formatter import format_datetime
 
 router = APIRouter(prefix="/eval", tags=["eval"])
@@ -27,7 +26,7 @@ router = APIRouter(prefix="/eval", tags=["eval"])
 def run_experiment(
     background_tasks: BackgroundTasks,
     body: ExperimentRequest,
-    experiment_service: ExperimentService = Depends(get_experiment_service),
+    experiment_service: ExperimentServiceDep,
 ):
     if experiment_service is None:
         raise ServiceError(

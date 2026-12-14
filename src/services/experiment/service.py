@@ -134,6 +134,36 @@ class ExperimentService:
         prompt: str | None,
         reasoning: bool | None,
     ) -> ExperimentData:
+        """
+            Подготавливает данные для запуска эксперимента Langfuse
+
+            Args:
+                dataset_name: название датасета
+                requested_metrics: набор метрик, согласно которым должна быть 
+                произведена оценка сгенерированных ответов (при значении по 
+                умолчанию ``None`` выбирается полный набор доступных для 
+                оценки метрик)
+                prompt: имя файла промпта (при значении по умолчанию ``None`` 
+                будет загружен промпт, указанный в ``settings.active_prompt``)
+                reasoning: флаг reasoning для LLM, значение по умолчанию 
+                ``None`` не переопределяет значение по умолчанию для 
+                модели (``reasoning = False``)
+
+
+            Returns:
+                ``ExperimentData`` с датасетом, сгенерированным именем 
+                запуска (``experiment--<uuid>``), задачей для генерации 
+                ответов и функциями оценки RAGAS 
+
+            Raises:
+                NotFoundError: если указанный промпт не найден (
+                ``PROMPT_NOT_FOUND``) или тестовый набор для датасета 
+                не найден (``TESTSET_NOT_FOUND``)
+                ServiceError: если недоступны модель (``EVALUATION_LLM_NOT_READY``) 
+                или эмбеддинги (``EVALUATION_EMBEDDINGS_NOT_READY``)
+                BadRequestError: если указанные в запросе значения метрик 
+                не распознаны (``METRICS_NOT_RECOGNIZED``)
+        """
         self._validate_prompt(prompt=prompt)
 
         evaluation_llm = self.model_registry_service.evaluation_llm

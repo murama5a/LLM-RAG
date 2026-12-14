@@ -1,6 +1,6 @@
 from datetime import datetime, timezone
 
-from fastapi import APIRouter, Depends
+from fastapi import APIRouter
 from langfuse import get_client, observe
 
 from src.api.v1.dto.query import QueryRequest, QueryResponse
@@ -8,14 +8,11 @@ from src.api.v1.dto.error import ErrorResponse
 from src.api.v1.mapping.query import build_sources
 from src.core.settings import settings
 from src.core.dependencies import (
-    get_evaluation_buffer_service,
-    get_rag_pipeline,
-    get_testset_service,
+    EvaluationBufferServiceDep,
+    RagPipelineDep,
+    TestsetServiceDep,
 )
 from src.core.exceptions import ServiceError
-from src.pipelines.rag.service import RagPipeline
-from src.services.evaluation_buffer.service import EvaluationBufferService
-from src.services.testset.service import TestsetService
 from src.utils.formatter import format_datetime
 
 router = APIRouter(tags=["query"])
@@ -32,11 +29,9 @@ router = APIRouter(tags=["query"])
 @observe(capture_input=False, capture_output=False)
 def query(
     body: QueryRequest,
-    rag_pipeline: RagPipeline = Depends(get_rag_pipeline),
-    testset_service: TestsetService = Depends(get_testset_service),
-    evaluation_buffer: EvaluationBufferService = Depends(
-        get_evaluation_buffer_service
-    ),
+    rag_pipeline: RagPipelineDep,
+    testset_service: TestsetServiceDep,
+    evaluation_buffer: EvaluationBufferServiceDep,
 ):
     if rag_pipeline is None:
         raise ServiceError(

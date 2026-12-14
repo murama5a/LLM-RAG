@@ -112,7 +112,35 @@ class TestsetService:
         path: str,
         chunks_range: int | None,
         testset_size: int | None,
-    ):
+    ) -> None:
+        """
+            Генерирует тестовый набор, состоящий из пар "вопрос, референс", 
+            сохраняет сгенерированный тестовый набор в файл в формате ``.csv``
+
+            Args:
+                path: название тестового набора 
+                chunks_range: количество чанков из векторного хранилища, 
+                используемых для генерации тестового набора (при значении, 
+                равном ``None`` используются все доступные чанки)
+                testset_size: размер тестового набора (количества пар 
+                "вопрос, референс"; при значении, равном ``None`` будет 
+                задано значение, указанное в ``settings.testset.size``)
+
+            Raises:
+                ServiceError: если индекс не загружен (``INDEX_NOT_LOADED``), 
+                недоступны эмбеддинги (``GENERATION_EMBEDDINGS_NOT_READY``) 
+                или недоступен провайдер LLM/эмбеддингов (``OLLAMA_UNAVAILABLE``)
+                BadRequestError: если тестовый набор с указанным именем 
+                существует (``TESTSET_ALREADY_EXISTS``) или не удалось 
+                сгенерировать тестовый набор на основе переданных в 
+                запросе параметров (``TESTSET_NOT_CREATED``)
+
+            Note:
+                Обновляет ``self.reference_map``, сохраняет тестовый набор в
+                директории ``paths.data.test_data`` с указанным именем,
+                расширение ``.csv`` добавляется автоматически
+        """
+
         chunks = self.vectorstore_service.get_index_chunks()
 
         if not chunks:

@@ -81,6 +81,19 @@ class VectorstoreService:
         return []
 
     def load_index(self) -> None:
+        """
+            Загружает векторное хранилище (если существует)
+
+            Raises:
+                ServiceError: если недоступны эмбеддинги (
+                ``GENERATION_EMBEDDINGS_NOT_READY``), векторное 
+                хранилище не существует (``INDEX_NOT_EXISTS``), а также 
+                если не удалось загрузить векторное хранилище (
+                ``INDEX_NOT_LOADED``)
+
+            Note:
+                Обновляет ``self.index``
+        """
         generation_embeddings = (
             self.model_registry_service.generation_embeddings
         )
@@ -122,6 +135,31 @@ class VectorstoreService:
         chunk_overlap: int,
         batch_size: int | None = None,
     ) -> VectorstoreData:
+        """
+            Строит векторное хранилище на основе указанных параметров
+
+            Args:
+                chunk_size: размер чанков, используемых для генерации 
+                векторного хранилища
+                chunk_overlap: размер области пересечения данных в чанках 
+                batch_size: количество фрагментов данных, которые модель 
+                эмбеддингов обрабатывает за один запрос
+
+            Raises:
+                ServiceError: если недоступны эмбеддинги (
+                ``GENERATION_EMBEDDINGS_NOT_READY``) или недоступен провайдер 
+                LLM/эмбеддингов (``OLLAMA_UNAVAILABLE``), а также если не 
+                удалось построить векторное хранилище (``INDEX_NOT_BUILT``)
+
+            Returns:
+                ``VectorstoreData`` с экземпляром построенного векторного 
+                хранилища, а также с чанками, и информацией о документах, 
+                которые использовались для построения векторного хранилища 
+                и/или при обработке которых возникли ошибки
+
+            Note:
+                Обновляет ``self.index``
+        """
         generation_embeddings = (
             self.model_registry_service.generation_embeddings
             if batch_size is None
