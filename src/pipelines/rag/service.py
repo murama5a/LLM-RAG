@@ -33,7 +33,7 @@ class RagPipeline:
         """
         Запускает RAG-пайплайн: retrieval → фильтрация → генерация
 
-        Если retrieval вернул только нерелевантные чанки (max reranker_score
+        Если retrieval вернул только нерелевантные чанки (max reranker_score 
         ниже ``low_threshold``), LLM не вызывается и возвращается 
         фиксированный ответ: "В контексте нет ответа."
 
@@ -58,14 +58,15 @@ class RagPipeline:
             реранкер (``CROSS_ENCODER_NOT_READY``)
 
         Note:
-            Вызывает ``GeneratorService.generate_answer`` (тратит токены LLM)
+            Вызывает ``GeneratorService.generate_answer`` (тратит токены LLM) 
             и создаёт трейс в Langfuse (если ``generation_llm`` доступна)
         """
-        retrieval_data = self.retrieval_service.retrieve_top_k_reranked_chunks(
-            query=question,
-            k_retrieved=top_k_retrieve,
-            top_k_reranked=top_k_final,
-        )
+        retrieval_data = (
+            self.retrieval_service.retrieve_top_k_reranked_chunks(
+                query=question,
+                k_retrieved=top_k_retrieve,
+                top_k_reranked=top_k_final,
+        ))
 
         sorted_chunks = retrieval_data.docs
         max_score = sorted_chunks[0].metadata.get("reranker_score", 0.0)
@@ -90,13 +91,15 @@ class RagPipeline:
 
         strong_sources = [
             doc for doc in sorted_chunks
-            if doc.metadata.get("reranker_score", 0.0) >= settings.reranking.strong_threshold
+            if doc.metadata.get("reranker_score", 0.0) 
+            >= settings.reranking.strong_threshold
         ]
 
         if strong_sources:
             borderline = [
                 doc for doc in sorted_chunks
-                if doc.metadata["reranker_score"] >= settings.reranking.borderline_threshold
+                if doc.metadata["reranker_score"] 
+                >= settings.reranking.borderline_threshold
                 and doc not in strong_sources
             ]
 
@@ -106,7 +109,8 @@ class RagPipeline:
         else:
             context_docs = [
                 doc for doc in sorted_chunks
-                if doc.metadata["relative_score"] >= settings.reranking.relative_threshold
+                if doc.metadata["relative_score"] 
+                >= settings.reranking.relative_threshold
             ][:top_k_final]
 
             relevancy_index = ChunkRelevancyIndex.MEDIUM
@@ -153,19 +157,20 @@ class RagPipeline:
                 ``request_id`` (``None`` если ``request_id`` не найден в 
                 буфере) 
                 metrics: набор метрик, согласно которым должна быть 
-                произведена оценка ответа на вопрос (при значении по умолчанию 
-                ``None`` выбирается полный набор доступных для оценки метрик)
+                произведена оценка ответа на вопрос (при значении по 
+                умолчанию ``None`` выбирается полный набор доступных для 
+                оценки метрик)
 
             Returns:
                 ``EvaluationData`` со значениями оценок согласно выбранным 
                 метрикам и Langfuse ``trace_id``
 
             Raises:
-                NotFoundError: если данных для оценки нет
+                NotFoundError: если данные для оценки отсутствуют
                 ServiceError: если LLM и/или эмбеддинги недоступны, а также 
                 если RAGAS не смог посчитать оценки (``SCORING_ERROR``)
                 BadRequestError: если среди данных для оценки отсутствуют 
-                референс (``REFERENCE_REQUIRED``) или Langfuse ``trace_id`` (
+                референс (``REFERENCE_REQUIRED``) или Langfuse ``trace_id`` ( 
                 ``TRACE_ID_MISSING``), а также если указанные в запросе 
                 значения метрик не распознаны (``METRICS_NOT_RECOGNIZED``)
         """

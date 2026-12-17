@@ -5,7 +5,8 @@ from ragas import SingleTurnSample
 from ragas.testset import Testset, TestsetSample
 
 from src.core.paths import paths
-from src.services.ingestion.service import IngestionData, IngestionService
+from src.services.ingestion.schemas import IngestionData
+from src.services.ingestion.service import IngestionService
 from src.services.model_registry.service import ModelRegistryService
 from src.services.testset.service import TestsetService
 from src.services.vectorstore.service import VectorstoreService

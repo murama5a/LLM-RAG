@@ -159,8 +159,9 @@ class ExperimentService:
                 NotFoundError: если указанный промпт не найден (
                 ``PROMPT_NOT_FOUND``) или тестовый набор для датасета 
                 не найден (``TESTSET_NOT_FOUND``)
-                ServiceError: если недоступны модель (``EVALUATION_LLM_NOT_READY``) 
-                или эмбеддинги (``EVALUATION_EMBEDDINGS_NOT_READY``)
+                ServiceError: если недоступны модель (
+                ``EVALUATION_LLM_NOT_READY``) или эмбеддинги (
+                ``EVALUATION_EMBEDDINGS_NOT_READY``)
                 BadRequestError: если указанные в запросе значения метрик 
                 не распознаны (``METRICS_NOT_RECOGNIZED``)
         """

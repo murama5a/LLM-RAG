@@ -11,7 +11,9 @@ from src.services.testset.service import TestsetService
 from src.services.vectorstore.service import VectorstoreService
 
 
-def get_evaluation_buffer_service(request: Request) -> EvaluationBufferService:
+def get_evaluation_buffer_service(
+    request: Request,
+) -> EvaluationBufferService:
     return request.app.state.evaluation_buffer_service
 
 

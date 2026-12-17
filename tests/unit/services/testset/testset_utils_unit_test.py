@@ -4,10 +4,7 @@ from pandas import DataFrame
 
 from src.core.exceptions import NotFoundError
 from src.core.paths import paths
-from src.services.testset.utils import (
-    build_reference_map,
-    load_reference_map,
-)
+from src.services.testset.utils import build_reference_map, load_reference_map
 
 
 def test_build_reference_map_returns_reference_map():
@@ -24,7 +21,10 @@ def test_build_reference_map_returns_reference_map():
     }
 
 
-def test_load_reference_map_testset_not_found_raises_service_error(mocker, tmp_path):
+def test_load_reference_map_testset_not_found_raises_service_error(
+    mocker, 
+    tmp_path,
+):
     mocker.patch.object(paths.data, "test_data", tmp_path)
 
     testset_name = "definitely_not_existing_testset_xyz"

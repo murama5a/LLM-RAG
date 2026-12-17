@@ -13,7 +13,11 @@ class EvaluationBufferService:
         ttl: int = 3600,
         timer: Callable[[], float] = time.monotonic,
     ):
-        self._cache: TTLCache = TTLCache(maxsize=maxsize, ttl=ttl, timer=timer)
+        self._cache: TTLCache = TTLCache(
+            maxsize=maxsize, 
+            ttl=ttl, 
+            timer=timer,
+        )
         self._lock = threading.RLock()
 
     def get(self, key: str) -> Optional[Any]:

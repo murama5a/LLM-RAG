@@ -11,13 +11,13 @@ from langchain_core.documents import Document
 from langchain_text_splitters import RecursiveCharacterTextSplitter
 
 from src.core.paths import paths
-from src.services.ingestion.service import (
-    IngestionData,
+from src.services.ingestion.schemas import (
+    IngestionData, 
     IngestionInfo,
-    IngestionService,
     ParseResult,
     ScannedSources,
 )
+from src.services.ingestion.service import IngestionService
 
 
 @pytest.mark.parametrize(

@@ -7,7 +7,8 @@ from langchain_classic.embeddings import CacheBackedEmbeddings
 
 from src.core.exceptions import ServiceError
 from src.core.paths import paths
-from src.services.ingestion.service import IngestionData, IngestionService
+from src.services.ingestion.schemas import IngestionData
+from src.services.ingestion.service import IngestionService
 from src.services.model_registry.service import ModelRegistryService
 from src.services.vectorstore.schemas import VectorstoreData
 from src.services.vectorstore.service import VectorstoreService
@@ -96,7 +97,7 @@ def test_construct_index_returns_service_error(mocker):
 
 
 def test_construct_index_ollama_is_unavailable_raises_connection_error(
-    mocker
+    mocker,
 ):
     error_message = "ollama is unavailable"
 

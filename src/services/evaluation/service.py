@@ -80,7 +80,10 @@ class EvaluationService:
         )
 
         try:
-            scores = await self._get_scores(eval_data=eval_data, metrics=metrics)
+            scores = await self._get_scores(
+                eval_data=eval_data, 
+                metrics=metrics
+            )
         except ConnectionError:
             raise ServiceError(
                 status_code=503,

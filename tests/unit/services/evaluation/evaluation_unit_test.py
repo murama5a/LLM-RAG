@@ -11,7 +11,9 @@ from src.services.model_registry.service import ModelRegistryService
 
 
 @pytest.mark.asyncio
-async def test_evaluate_answer_ollama_is_unavailable_raises_service_error(mocker):
+async def test_evaluate_answer_ollama_is_unavailable_raises_service_error(
+    mocker,
+):
     metrics = ["context_recall", "answer_relevancy"]
 
     mock_llm = Mock(spec=ChatOllama)
@@ -212,7 +214,9 @@ async def test_run_evaluation_embeddings_are_not_ready_raises_service_error():
 
 @pytest.mark.asyncio
 @pytest.mark.parametrize("reference", [None, ""])
-async def test_run_evaluation_reference_not_exists_raises_bad_request(reference):
+async def test_run_evaluation_reference_not_exists_raises_bad_request(
+    reference,
+):
     service = EvaluationService(
         model_registry_service=Mock(spec=ModelRegistryService),
     )
@@ -236,7 +240,9 @@ async def test_run_evaluation_reference_not_exists_raises_bad_request(reference)
 
 @pytest.mark.asyncio
 @pytest.mark.parametrize("trace_id", [None, ""])
-async def test_run_evaluation_trace_id_not_exists_raises_bad_request(trace_id):
+async def test_run_evaluation_trace_id_not_exists_raises_bad_request(
+    trace_id,
+):
     service = EvaluationService(
         model_registry_service=Mock(spec=ModelRegistryService),
     )

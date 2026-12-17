@@ -22,7 +22,9 @@ class VectorstoreService:
     ):
         self._index: FAISS | None = None
         self.ingestion_service: IngestionService = ingestion_service
-        self.model_registry_service: ModelRegistryService = model_registry_service
+        self.model_registry_service: ModelRegistryService = (
+            model_registry_service
+        )
 
     @property
     def index(self) -> FAISS:

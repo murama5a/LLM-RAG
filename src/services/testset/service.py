@@ -129,14 +129,15 @@ class TestsetService:
             Raises:
                 ServiceError: если индекс не загружен (``INDEX_NOT_LOADED``), 
                 недоступны эмбеддинги (``GENERATION_EMBEDDINGS_NOT_READY``) 
-                или недоступен провайдер LLM/эмбеддингов (``OLLAMA_UNAVAILABLE``)
+                или недоступен провайдер LLM/эмбеддингов (
+                ``OLLAMA_UNAVAILABLE``)
                 BadRequestError: если тестовый набор с указанным именем 
                 существует (``TESTSET_ALREADY_EXISTS``) или не удалось 
                 сгенерировать тестовый набор на основе переданных в 
                 запросе параметров (``TESTSET_NOT_CREATED``)
 
             Note:
-                Обновляет ``self.reference_map``, сохраняет тестовый набор в
+                Обновляет ``self.reference_map``, сохраняет тестовый набор в 
                 директории ``paths.data.test_data`` с указанным именем,
                 расширение ``.csv`` добавляется автоматически
         """

@@ -5,7 +5,8 @@ from langchain_core.documents import Document
 
 from src.core.exceptions import ServiceError
 from src.core.paths import paths
-from src.services.ingestion.service import IngestionData, IngestionService
+from src.services.ingestion.schemas import IngestionData
+from src.services.ingestion.service import IngestionService
 from src.services.model_registry.service import ModelRegistryService
 from src.services.vectorstore.service import VectorstoreService
 

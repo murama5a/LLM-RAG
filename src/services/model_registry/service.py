@@ -66,7 +66,9 @@ class ModelRegistryService:
             return False
         else:
             try:
-                downloaded_names = [m['model'] for m in self._available_models]
+                downloaded_names = [
+                    m['model'] for m in self._available_models
+                ]
 
                 model = model_name.split('/')[-1].lower()
 

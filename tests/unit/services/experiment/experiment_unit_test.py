@@ -262,7 +262,11 @@ def test_make_rag_task_returns_answer_and_contexts(mocker, prompt, reasoning):
         model_registry_service=Mock(spec=ModelRegistryService),
     )
 
-    run_mocker = mocker.patch.object(pipeline, "run", return_value=mock_result)
+    run_mocker = mocker.patch.object(
+        pipeline, 
+        "run", 
+        return_value=mock_result
+    )
 
     rag_task = service._make_rag_task(
         rag_pipeline=pipeline,
