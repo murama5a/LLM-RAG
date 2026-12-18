@@ -262,7 +262,7 @@ async def test_run_evaluation_trace_id_not_exists_raises_bad_request(
 
 
 @pytest.mark.asyncio
-async def test_run_evaluation_success_returns_eval_data(mocker):
+async def test_run_evaluation_completed_returns_eval_data(mocker):
     mock_scores = {
         "faithfulness": 0.9,
         "answer_relevancy": 0.8,

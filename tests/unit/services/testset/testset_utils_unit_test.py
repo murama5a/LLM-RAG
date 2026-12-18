@@ -8,10 +8,12 @@ from src.services.testset.utils import build_reference_map, load_reference_map
 
 
 def test_build_reference_map_returns_reference_map():
-    testset = DataFrame({
-        "user_input": ["first_input", "second_input"],
-        "reference": ["first_reference", "second_reference"],
-    })
+    testset = DataFrame(
+        {
+            "user_input": ["first_input", "second_input"],
+            "reference": ["first_reference", "second_reference"],
+        }
+    )
 
     reference_map = build_reference_map(testset=testset)
 
@@ -22,7 +24,7 @@ def test_build_reference_map_returns_reference_map():
 
 
 def test_load_reference_map_testset_not_found_raises_service_error(
-    mocker, 
+    mocker,
     tmp_path,
 ):
     mocker.patch.object(paths.data, "test_data", tmp_path)
@@ -30,7 +32,7 @@ def test_load_reference_map_testset_not_found_raises_service_error(
     testset_name = "definitely_not_existing_testset_xyz"
 
     with pytest.raises(NotFoundError) as error:
-        load_reference_map(path=testset_name)
+        load_reference_map(file_name=testset_name)
 
     assert error.value.status_code == 404
     assert error.value.detail == f"testset not found: {testset_name}"

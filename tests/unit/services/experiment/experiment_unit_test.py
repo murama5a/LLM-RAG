@@ -6,6 +6,7 @@ from langfuse._client.datasets import DatasetClient
 from langfuse.api.commons.errors.not_found_error import (
     NotFoundError as LangfuseNotFoundError
 )
+from langfuse.api.core.api_error import ApiError
 from langfuse.experiment import EvaluatorFunction, TaskFunction
 from ragas.embeddings import BaseRagasEmbedding
 from ragas.llms import InstructorBaseRagasLLM
@@ -20,6 +21,65 @@ from src.services.experiment.service import ExperimentService
 from src.services.generator.service import GeneratorService
 from src.services.model_registry.service import ModelRegistryService
 from src.services.retrieval.service import RetrievalService
+
+
+def test_get_or_create_dataset_langfuse_is_unavailable_returns_none(
+    mocker,
+):
+    evaluation_mock = Mock(spec=EvaluationService)
+
+    pipeline = RagPipeline(
+        retrieval_service=Mock(spec=RetrievalService),
+        generator_service=Mock(spec=GeneratorService),
+        evaluation_service=evaluation_mock,
+    )
+
+    dataset_name = "definitely_existing_dataset_xyz.csv"
+
+    mocker.patch(
+        "src.services.experiment.service.get_client",
+        side_effect=ConnectionError()
+    )
+
+    service = ExperimentService(
+        rag_pipeline=pipeline,
+        evaluation_service=evaluation_mock,
+        model_registry_service=Mock(spec=ModelRegistryService),
+    )
+
+    result = service._get_or_create_dataset(dataset_name)
+
+    assert result is None
+
+
+def test_get_or_create_dataset_raises_api_error_returns_none(mocker):
+    evaluation_mock = Mock(spec=EvaluationService)
+
+    pipeline = RagPipeline(
+        retrieval_service=Mock(spec=RetrievalService),
+        generator_service=Mock(spec=GeneratorService),
+        evaluation_service=evaluation_mock,
+    )
+
+    dataset_name = "definitely_existing_dataset_xyz.csv"
+
+    mock_client = Mock(spec=Langfuse)
+    mock_client.get_dataset.side_effect = ApiError()
+
+    mocker.patch(
+        "src.services.experiment.service.get_client",
+        return_value=mock_client
+    )
+
+    service = ExperimentService(
+        rag_pipeline=pipeline,
+        evaluation_service=evaluation_mock,
+        model_registry_service=Mock(spec=ModelRegistryService),
+    )
+
+    result = service._get_or_create_dataset(dataset_name)
+
+    assert result is None
 
 
 def test_get_or_create_dataset_returns_existing_dataset(mocker):
@@ -263,8 +323,8 @@ def test_make_rag_task_returns_answer_and_contexts(mocker, prompt, reasoning):
     )
 
     run_mocker = mocker.patch.object(
-        pipeline, 
-        "run", 
+        pipeline,
+        "run",
         return_value=mock_result
     )
 
@@ -410,6 +470,55 @@ def test_prepare_experiment_data_embeddings_are_not_ready_raises_service_error(
     assert error.value.code == "EVALUATION_EMBEDDINGS_NOT_READY"
 
 
+def test_prepare_experiment_data_langfuse_is_unavailable_raises_service_error(
+    mocker,
+):
+    mocker.patch.object(
+        ExperimentService,
+        "_validate_prompt",
+        return_value=None
+    )
+
+    mocker.patch(
+        "src.services.experiment.service.build_metrics",
+        return_value=[Mock(), Mock()],
+    )
+
+    mocker.patch.object(
+        ExperimentService,
+        "_get_or_create_dataset",
+        return_value=None
+    )
+
+    evaluation_mock = Mock(spec=EvaluationService)
+
+    pipeline = RagPipeline(
+        retrieval_service=Mock(spec=RetrievalService),
+        generator_service=Mock(spec=GeneratorService),
+        evaluation_service=evaluation_mock,
+    )
+
+    service = ExperimentService(
+        rag_pipeline=pipeline,
+        evaluation_service=evaluation_mock,
+        model_registry_service=Mock(spec=ModelRegistryService),
+    )
+
+    with pytest.raises(ServiceError) as error:
+        service.prepare_experiment_data(
+            dataset_name="definitely_existing_dataset_xyz",
+            requested_metrics=["context_recall"],
+            prompt="definitely_existing_prompt_xyz",
+            reasoning=False,
+        )
+
+    assert error.value.status_code == 503
+    assert error.value.detail == (
+        "langfuse is unavailable, dataset is not loaded/created"
+    )
+    assert error.value.code == "LANGFUSE_UNAVAILABLE"
+
+
 @pytest.mark.parametrize(
     "metrics, prompt",
     [
@@ -453,15 +562,15 @@ def test_prepare_experiment_data_returns_experiment_data(
         return_value=None
     )
 
+    mocker.patch(
+        "src.services.experiment.service.build_metrics",
+        side_effect=fake_build_metrics,
+    )
+
     mocker.patch.object(
         ExperimentService,
         "_get_or_create_dataset",
         return_value=Mock(spec=DatasetClient)
-    )
-
-    mocker.patch(
-        "src.services.experiment.service.build_metrics",
-        side_effect=fake_build_metrics,
     )
 
     evaluation_mock = Mock(spec=EvaluationService)

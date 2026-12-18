@@ -18,7 +18,7 @@ from src.services.vectorstore.service import VectorstoreService
         "response_with_no_failed_sources",
     ],
 )
-def test_index_rebuild_success_returns_200(
+def test_index_rebuild_completed_returns_200(
     unit_client,
     sources_info,
     failed_sources_info,

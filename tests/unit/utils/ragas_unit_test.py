@@ -104,11 +104,14 @@ async def test_get_score_filters_extra_params():
 
     metric = FakeMetric()
 
-    result = await get_score(metric=metric, params={
-        "user_input": "question",
-        "response": "answer",
-        "retrieved_contexts": ["ctx1", "ctx2"],
-        "reference": "reference",
-    })
+    result = await get_score(
+        metric=metric,
+        params={
+            "user_input": "question",
+            "response": "answer",
+            "retrieved_contexts": ["ctx1", "ctx2"],
+            "reference": "reference",
+        }
+    )
 
     assert result == 0.7
