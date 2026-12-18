@@ -1,6 +1,6 @@
-import logging
 from importlib.metadata import version
 
+import structlog
 from langchain_classic.embeddings import CacheBackedEmbeddings
 from langchain_community.vectorstores import FAISS
 from langchain_core.documents import Document
@@ -11,7 +11,7 @@ from src.services.ingestion.service import IngestionService
 from src.services.model_registry.service import ModelRegistryService
 from src.services.vectorstore.schemas import VectorstoreData, VectorstoreInfo
 
-logger = logging.getLogger(__name__)
+logger = structlog.get_logger(__name__)
 
 
 class VectorstoreService:
@@ -40,7 +40,13 @@ class VectorstoreService:
         try:
             return version("faiss-cpu")
         except Exception as error:
-            logger.warning("Failed to get index version: %s", error)
+            logger.warning(
+                "index.version_extracted",
+                outcome="failure",
+                reason=type(error).__name__,
+                exc_info=True,
+            )
+
             return "unknown"
 
     def _index_exists(self) -> bool:
@@ -62,7 +68,12 @@ class VectorstoreService:
         except ConnectionError:
             raise
         except Exception as error:
-            logger.warning("Failed to build index: %s", error)
+            logger.warning(
+                "index.constructed",
+                outcome="failure",
+                reason=type(error).__name__,
+                exc_info=True,
+            )
 
             raise ServiceError(
                 status_code=503,
@@ -119,9 +130,15 @@ class VectorstoreService:
                 embeddings=generation_embeddings,
                 allow_dangerous_deserialization=True,
             )
+
+            logger.info("index.loaded", outcome="success")
         except Exception as error:
             logger.warning(
-                "Failed to load index: %s", error)
+                "index.loaded",
+                outcome="failure",
+                reason=type(error).__name__,
+                exc_info=True,
+            )
 
             raise ServiceError(
                 status_code=503,
@@ -162,12 +179,21 @@ class VectorstoreService:
             Note:
                 Обновляет ``self.index``
         """
+
+        logger.info(
+            "index.build_started",
+            chunk_size=chunk_size,
+            chunk_overlap=chunk_overlap,
+            batch_size=batch_size,
+        )
+
         generation_embeddings = (
             self.model_registry_service.generation_embeddings
             if batch_size is None
             else self.model_registry_service.create_generation_embeddings(
                 batch_size=batch_size,
-            ))
+            )
+        )
 
         if generation_embeddings is None:
             raise ServiceError(
@@ -196,6 +222,22 @@ class VectorstoreService:
             )
 
         self._index = index
+
+        logger.info(
+            "index.build_completed",
+            total_chunks=len(ingestion_data.chunks),
+            total_pages=ingestion_data.total_pages,
+            total_sources=(
+                len(ingestion_data.sources_info)
+                if ingestion_data.sources_info is not None
+                else 0
+            ),
+            failed_sources=(
+                len(ingestion_data.failed_sources_info)
+                if ingestion_data.failed_sources_info is not None
+                else 0
+            ),
+        )
 
         return VectorstoreData(
             index=index,

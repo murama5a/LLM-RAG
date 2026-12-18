@@ -1,7 +1,7 @@
-import logging
 from collections.abc import AsyncGenerator
 from contextlib import asynccontextmanager
 
+import structlog
 from fastapi import FastAPI
 from langfuse import Langfuse, get_client
 
@@ -18,12 +18,7 @@ from src.services.retrieval.service import RetrievalService
 from src.services.testset.service import TestsetService
 from src.services.vectorstore.service import VectorstoreService
 
-logging.basicConfig(
-    level=logging.INFO,
-    format="%(asctime)s | %(levelname)s | %(name)s | %(message)s",
-)
-
-logger = logging.getLogger(__name__)
+logger = structlog.get_logger(__name__)
 
 
 @asynccontextmanager
@@ -35,8 +30,14 @@ async def lifespan(app: FastAPI) -> AsyncGenerator[None, None]:
             base_url=settings.langfuse_base_url,
             timeout=settings.langfuse_timeout,
         )
-    except Exception as e:
-        logger.error("Failed to initialize Langfuse: %s", e)
+
+        logger.info("langfuse.initialized", outcome="success")
+    except Exception:
+        logger.exception(
+            "langfuse.initialized",
+            outcome="failure",
+            reason="exception",
+        )
 
     app.state.evaluation_buffer_service = EvaluationBufferService()
     app.state.model_registry_service = ModelRegistryService()
@@ -80,11 +81,27 @@ async def lifespan(app: FastAPI) -> AsyncGenerator[None, None]:
     try:
         app.state.vectorstore_service.load_index()
     except ServiceError as error:
-        logger.warning("Failed to prepare index: %s", error.detail)
-    except Exception as error:
-        logger.warning("Failed to prepare index: %s", error)
+        logger.warning(
+            "index.loaded",
+            outcome="failure",
+            reason=error.detail,
+        )
+    except Exception:
+        logger.exception(
+            "index.loaded",
+            outcome="failure",
+            reason="exception",
+        )
 
     yield
 
     app.state.evaluation_buffer_service.clear()
-    get_client().shutdown()
+
+    try:
+        get_client().shutdown()
+    except Exception:
+        logger.exception(
+            "langfuse.shutdown",
+            outcome="failure",
+            reason="exception",
+        )

@@ -1,12 +1,9 @@
-import logging
 import yaml
 
 from langchain_core.prompts import ChatPromptTemplate
 
 from src.core.exceptions import NotFoundError
 from src.core.paths import paths
-
-logger = logging.getLogger(__name__)
 
 
 def load_prompt(prompt: str) -> ChatPromptTemplate:

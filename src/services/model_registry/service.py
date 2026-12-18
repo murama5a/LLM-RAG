@@ -1,8 +1,8 @@
-import logging
 import os
 from typing import Any
 
 import ollama
+import structlog
 from langchain_classic.embeddings import CacheBackedEmbeddings
 from langchain_classic.storage import LocalFileStore
 from langchain_ollama import ChatOllama
@@ -22,7 +22,7 @@ from src.services.model_registry.schemas import (
     RerankerInfo,
 )
 
-logger = logging.getLogger(__name__)
+logger = structlog.get_logger(__name__)
 
 
 class ModelRegistryService:
@@ -62,7 +62,12 @@ class ModelRegistryService:
 
     def _is_ollama_model_available(self, model_name: str) -> bool:
         if self._available_models is None:
-            logger.info("Model '%s' not available locally", model_name)
+            logger.warning(
+                "model.initialized",
+                model=model_name,
+                outcome="failure",
+                reason="unavailable",
+            )
             return False
         else:
             try:
@@ -74,15 +79,30 @@ class ModelRegistryService:
 
                 if (model in downloaded_names
                         or f"{model}:latest" in downloaded_names
-                    ):
-                    logger.info("Model '%s' is available locally", model)
+                        ):
+                    logger.info(
+                        "model.initialized",
+                        model=model,
+                        outcome="success",
+                    )
                     return True
                 else:
-                    logger.info("Model '%s' not found", model)
+                    logger.warning(
+                        "model.initialized",
+                        model=model,
+                        outcome="failure",
+                        reason="not_found",
+                    )
                     return False
 
-            except Exception as e:
-                logger.error("%s: %s", model_name, e)
+            except Exception as error:
+                logger.error(
+                    "model.initialized",
+                    model=model_name,
+                    outcome="failure",
+                    reason=type(error).__name__,
+                    exc_info=True,
+                )
             return False
 
     def _get_generation_llm(self) -> ChatOllama | None:
@@ -147,32 +167,61 @@ class ModelRegistryService:
             return None
 
     def _get_evaluation_embeddings(self) -> HuggingFaceEmbeddings | None:
+        model = settings.embeddings.evaluation.model
+
         try:
             os.environ["HF_TOKEN"] = settings.hf_token.get_secret_value()
 
+            logger.info(
+                "model.initialized",
+                model=model,
+                outcome="success",
+            )
+
             return embedding_factory(
                 "huggingface",
-                model=settings.embeddings.evaluation.model,
+                model=model,
                 cache_folder=str(paths.cache.evaluation_embeddings),
                 normalize_embeddings=True,
             )
-        except Exception as error:
+        except Exception:
             logger.error(
-                "Failed to initialize evaluation embedding model: %s", error)
+                "model.initialized",
+                model=model,
+                outcome="failure",
+                reason="exception",
+                exc_info=True,
+            )
+
             return None
 
     def _get_reranker(self) -> CrossEncoder | None:
+        model = settings.reranking.model
+
         try:
             cache_dir = str(paths.cache.reranker)
 
+            logger.info(
+                "model.initialized",
+                model=model,
+                outcome="success",
+            )
+
             return CrossEncoder(
-                model_name_or_path=settings.reranking.model,
+                model_name_or_path=model,
                 token=settings.hf_token.get_secret_value(),
                 model_kwargs={"cache_dir": cache_dir},
                 processor_kwargs={"cache_dir": cache_dir},
             )
-        except Exception as e:
-            logger.error("Failed to initialize cross-encoder: %s", e)
+        except Exception as error:
+            logger.error(
+                "model.initialized",
+                model=model,
+                outcome="failure",
+                reason=type(error).__name__,
+                exc_info=True,
+            )
+
             return None
 
     def _get_ollama_model_info(
@@ -186,8 +235,10 @@ class ModelRegistryService:
 
         if response.details is None:
             logger.warning(
-                "Model '%s' has no details in ollama.show()",
-                model_name,
+                "model_info.extracted",
+                model=model_name,
+                outcome="failure",
+                reason="unavailable",
             )
             return None
         else:
@@ -236,7 +287,13 @@ class ModelRegistryService:
                 device=str(model_info.device),
             )
         except AttributeError as error:
-            logger.warning("Failed to extract HF model info: %s", error)
+            logger.warning(
+                "model_info.extracted",
+                model=self.evaluation_embeddings.model,
+                outcome="failure",
+                reason=type(error).__name__,
+                details=str(error),
+            )
             return None
 
     def reranker_info(self) -> RerankerInfo | None:

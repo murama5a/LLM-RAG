@@ -1,5 +1,6 @@
 from datetime import datetime, timezone
 
+import structlog
 from fastapi import APIRouter
 from langfuse import get_client
 
@@ -14,6 +15,8 @@ from src.core.exceptions import ServiceError
 from src.core.settings import settings
 from src.utils.formatter import format_datetime
 
+logger = structlog.get_logger(__name__)
+
 router = APIRouter(prefix="/eval", tags=["eval"])
 
 
@@ -26,7 +29,7 @@ router = APIRouter(prefix="/eval", tags=["eval"])
     },
     response_model_exclude_none=True,
 )
-async def run_eval(
+async def run_evaluation(
     body: EvalRequest,
     rag_pipeline: RagPipelineDep,
     evaluation_buffer: EvaluationBufferServiceDep,
@@ -38,26 +41,62 @@ async def run_eval(
             "RAG_PIPELINE_NOT_READY",
         )
 
-    observer = get_client()
+    try:
+        observer = get_client()
+    except ConnectionError as error:
+        logger.warning(
+            "langfuse.unavailable",
+            outcome="failure",
+            reason=type(error).__name__,
+            detail=str(error),
+        )
 
-    evaluated_data = evaluation_buffer.get(body.request_id)
+        observer = None
+
+    request_id = body.request_id
+    metrics = body.metrics
+
+    evaluated_data = evaluation_buffer.get(request_id)
+
+    logger.info(
+        "evaluation.run_started",
+        query_request=request_id,
+        metrics=metrics,
+    )
 
     evaluation_data = await rag_pipeline.run_evaluation(
         evaluated_data=evaluated_data,
-        metrics=body.metrics,
+        metrics=metrics,
     )
 
-    for metric_name, score in evaluation_data.scores.items():
-        observer.create_score(
-            name=metric_name,
-            value=float(score),
-            trace_id=evaluation_data.trace_id,
-            data_type="NUMERIC",
-        )
+    scores = evaluation_data.scores
+
+    if observer is not None:
+        for metric_name, score in scores.items():
+            try:
+                observer.create_score(
+                    name=metric_name,
+                    value=float(score),
+                    trace_id=evaluation_data.trace_id,
+                    data_type="NUMERIC",
+                )
+            except Exception as error:
+                logger.warning(
+                    "langfuse.create_score",
+                    outcome="failure",
+                    reason=type(error).__name__,
+                    metric=metric_name,
+                    exc_info=True,
+                )
+
+    logger.info(
+        "evaluation.run_completed",
+        scores=scores,
+    )
 
     return EvalResponse(
-        request_id=body.request_id,
+        request_id=request_id,
         judge_model=settings.llm.evaluation.model,
         evaluated_at=format_datetime(datetime.now(timezone.utc)),
-        metrics=build_metrics(scores=evaluation_data.scores)
+        metrics=build_metrics(scores=scores)
     )

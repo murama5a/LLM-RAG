@@ -1,5 +1,6 @@
 from datetime import datetime, timezone
 
+import structlog
 from fastapi import APIRouter, BackgroundTasks
 
 from src.api.v1.dto.error import ErrorResponse
@@ -11,6 +12,8 @@ from src.core.dependencies import ExperimentServiceDep
 from src.core.exceptions import ServiceError
 from src.core.settings import settings
 from src.utils.formatter import format_datetime
+
+logger = structlog.get_logger(__name__)
 
 router = APIRouter(prefix="/eval", tags=["eval"])
 
@@ -50,11 +53,19 @@ def run_experiment(
     except ServiceError:
         raise
 
+    run_name = experiment_data.run_name
+
+    logger.info(
+        "experiment.started",
+        dataset_name=dataset_name,
+        run_name=run_name,
+    )
+
     background_tasks.add_task(
         experiment_service.run_experiment_async,
         dataset=experiment_data.dataset,
         name=dataset_name,
-        run_name=experiment_data.run_name,
+        run_name=run_name,
         task=experiment_data.task,
         evaluators=experiment_data.evaluators,
     )

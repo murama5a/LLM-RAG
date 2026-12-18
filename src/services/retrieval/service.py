@@ -1,7 +1,7 @@
-import logging
 import time
 from pathlib import Path
 
+import structlog
 from langchain_core.documents import Document
 from langfuse import observe, get_client
 
@@ -10,7 +10,7 @@ from src.services.model_registry.service import ModelRegistryService
 from src.services.retrieval.schemas import RetrievalData
 from src.services.vectorstore.service import VectorstoreService
 
-logger = logging.getLogger(__name__)
+logger = structlog.get_logger(__name__)
 
 
 class RetrievalService:
@@ -34,8 +34,18 @@ class RetrievalService:
     ) -> list[Document]:
         index = self.vectorstore_service.index
 
-        observer = get_client()
-        observer.update_current_span(input=query)
+        try:
+            observer = get_client()
+            observer.update_current_span(input=query)
+        except ConnectionError as error:
+            logger.warning(
+                "langfuse.unavailable",
+                outcome="failure",
+                reason=type(error).__name__,
+                detail=str(error),
+            )
+
+            observer = None
 
         retriever = index.as_retriever(
             search_kwargs={"k": k_retrieved}
@@ -53,7 +63,8 @@ class RetrievalService:
             for doc in top_k_results
         ]
 
-        observer.update_current_span(output=output_data)
+        if observer is not None:
+            observer.update_current_span(output=output_data)
 
         return top_k_results
 

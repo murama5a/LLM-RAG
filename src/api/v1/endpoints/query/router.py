@@ -1,5 +1,7 @@
+import secrets
 from datetime import datetime, timezone
 
+import structlog
 from fastapi import APIRouter
 from langfuse import get_client, observe
 
@@ -14,6 +16,8 @@ from src.core.dependencies import (
 )
 from src.core.exceptions import ServiceError
 from src.utils.formatter import format_datetime
+
+logger = structlog.get_logger(__name__)
 
 router = APIRouter(tags=["query"])
 
@@ -40,8 +44,18 @@ def query(
             "RAG_PIPELINE_NOT_READY",
         )
 
-    observer = get_client()
-    observer.update_current_span(input=body.question)
+    try:
+        observer = get_client()
+        observer.update_current_span(input=body.question)
+    except ConnectionError as error:
+        logger.warning(
+            "langfuse.unavailable",
+            outcome="failure",
+            reason=type(error).__name__,
+            detail=str(error),
+        )
+
+        observer = None
 
     rag_data = rag_pipeline.run(
         question=body.question,
@@ -54,17 +68,25 @@ def query(
     evaluation_buffer.put(
         key=rag_data.request_id,
         value={
-            "trace_id": observer.get_current_trace_id(),
+            "trace_id": (
+                observer.get_current_trace_id()
+                if observer is not None
+                else secrets.token_hex(16)
+            ),
             "question": body.question,
             "answer": rag_data.answer,
             "contexts": rag_data.contexts,
             "reference": testset_service.reference_map.get(body.question),
-        })
+        },
+    )
 
-    observer.update_current_span(output={
-        "answer": rag_data.answer,
-        "num_sources": len(rag_data.docs),
-    })
+    if observer is not None:
+        observer.update_current_span(
+            output={
+                "answer": rag_data.answer,
+                "num_sources": len(rag_data.docs),
+            },
+        )
 
     return QueryResponse(
         request_id=rag_data.request_id,

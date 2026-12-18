@@ -1,8 +1,8 @@
-import logging
 from collections import defaultdict
 from pathlib import Path
 from typing import Any
 
+import structlog
 from langchain_community.document_loaders import (
     PyPDFLoader,
     TextLoader,
@@ -19,7 +19,7 @@ from src.services.ingestion.schemas import (
     ScannedSources,
 )
 
-logger = logging.getLogger(__name__)
+logger = structlog.get_logger(__name__)
 
 
 class IngestionService:
@@ -41,12 +41,12 @@ class IngestionService:
         for file_path in sources_path.rglob("*"):
             if not file_path.is_file():
                 continue
+
             loader_class = self._loaders.get(file_path.suffix.lower())
+
             if loader_class is None:
-                logger.info(
-                    "Skipping '%s': unsupported format",
-                    file_path.name,
-                )
+                logger.info("source.skipped", file=file_path.name)
+
                 skipped.append(file_path)
             else:
                 supported.append((loader_class, file_path))
@@ -67,17 +67,20 @@ class IngestionService:
                 loaded_sources[file_path.name] = len(loaded)
 
                 logger.info(
-                    "Loaded successfully - %s: %d pages",
-                    file_path.name,
-                    len(loaded),
+                    "source.parsed",
+                    file=file_path.name,
+                    pages=len(loaded),
+                    outcome="success",
                 )
             except Exception as error:
                 failed_sources[file_path.name] = str(error)
 
                 logger.warning(
-                    "An error occured while loading '%s': %s",
-                    file_path.name,
-                    error,
+                    "source.parsed",
+                    file=file_path.name,
+                    outcome="failure",
+                    reason=type(error).__name__,
+                    exc_info=True,
                 )
 
         return ParseResult(
@@ -108,8 +111,9 @@ class IngestionService:
             counters[source] += 1
 
         logger.info(
-            "Sources split operation complete, total chunks: %d",
-            len(chunks),
+            "sources.splitted",
+            outcome="success",
+            total_chunks=len(chunks),
         )
 
         return chunks

@@ -1,5 +1,4 @@
 import inspect
-import logging
 from typing import Any
 
 from ragas.embeddings import BaseRagasEmbedding
@@ -12,8 +11,6 @@ from ragas.metrics.collections import (
 )
 
 from src.core.exceptions import BadRequestError
-
-logger = logging.getLogger(__name__)
 
 
 def build_metrics(

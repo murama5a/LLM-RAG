@@ -1,7 +1,7 @@
-import logging
 from pathlib import Path
 from typing import Any, cast
 
+import structlog
 from langchain_classic.embeddings import CacheBackedEmbeddings
 from langchain_core.documents import Document
 from openai import AsyncOpenAI
@@ -17,7 +17,7 @@ from src.services.model_registry.service import ModelRegistryService
 from src.services.testset.utils import build_reference_map, load_reference_map
 from src.services.vectorstore.service import VectorstoreService
 
-logger = logging.getLogger(__name__)
+logger = structlog.get_logger(__name__)
 
 
 class TestsetService:
@@ -32,12 +32,17 @@ class TestsetService:
 
         try:
             reference_map = load_reference_map(
-                path=settings.active_testset
+                file_name=settings.active_testset,
             )
 
             self.reference_map = reference_map
         except Exception as error:
-            logger.error("Failed to initialize reference map: %s", error)
+            logger.warning(
+                "reference_map.initialized",
+                outcome="failure",
+                reason=type(error).__name__,
+                exc_info=True,
+            )
 
     def _build_ragas_generator(
         self,
@@ -76,7 +81,11 @@ class TestsetService:
         testset_size: int,
     ) -> Testset:
         try:
-            logger.info("Generating testset...")
+            logger.info(
+                "generator.run_started",
+                chunks_range=len(chunks),
+                testset_size=testset_size,
+            )
 
             testset = cast(
                 Testset,
@@ -92,12 +101,19 @@ class TestsetService:
                 "OLLAMA_UNAVAILABLE",
             )
         except Exception as error:
-            logger.warning("Failed to generate testset: %s", str(error))
+            logger.warning(
+                "testset.generated",
+                outcome="failure",
+                reason=type(error).__name__,
+                exc_info=True,
+            )
 
             raise BadRequestError(
                 detail="Testset not created, try with another parameters",
                 code="TESTSET_NOT_CREATED",
             )
+
+        logger.info("generator.run_completed")
 
         return testset
 
@@ -174,6 +190,13 @@ class TestsetService:
             generator_embeddings=generation_embeddings,
         )
 
+        logger.info(
+            "testset_generation_started",
+            path=path,
+            chunks_range=chunks_range,
+            testset_size=testset_size,
+        )
+
         testset = self._run_generator(
             generator=generator,
             chunks=(
@@ -186,3 +209,9 @@ class TestsetService:
 
         reference_map = self._save_testset(testset=testset, path=testset_path)
         self.reference_map = reference_map
+
+        logger.info(
+            "testset.generated",
+            outcome="success",
+            file_name=testset_path.name,
+        )

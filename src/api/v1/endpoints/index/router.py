@@ -36,8 +36,8 @@ def rebuild_index(
         total_chunks=vectorstore_service.info().total_chunks,
         total_pages_loaded=ingestion_data.total_pages,
         loaded_sources=(
-            ingestion_data.sources_info 
-            if ingestion_data 
+            ingestion_data.sources_info
+            if ingestion_data
             else None
         ),
         failed_sources=(

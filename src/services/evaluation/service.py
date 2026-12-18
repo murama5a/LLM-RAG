@@ -1,5 +1,4 @@
-import logging
-
+import structlog
 from langfuse import get_client, observe
 from ragas import SingleTurnSample
 from ragas.embeddings import BaseRagasEmbedding
@@ -10,7 +9,7 @@ from src.services.evaluation.schemas import EvaluationData
 from src.services.model_registry.service import ModelRegistryService
 from src.utils.ragas import build_metrics, get_score
 
-logger = logging.getLogger(__name__)
+logger = structlog.get_logger(__name__)
 
 
 class EvaluationService:
@@ -31,18 +30,19 @@ class EvaluationService:
         for metric in metrics:
             metric_name = metric.name
 
-            logger.info("[%s] starting evaluation", metric_name)
+            logger.info("evaluation.started", metric=metric_name)
 
             try:
                 score = await get_score(metric=metric, params=sample_dict)
-                logger.info("[%s] evaluation complete", metric_name)
+                logger.info("evaluation.completed", metric=metric_name)
             except ConnectionError:
                 raise
-            except Exception as e:
+            except Exception:
                 logger.warning(
-                    "[%s] an error occured during evaluation: %s",
-                    metric_name,
-                    e
+                    "evaluation",
+                    outcome="failure",
+                    metric=metric_name,
+                    exc_info=True,
                 )
                 raise
 
@@ -70,8 +70,18 @@ class EvaluationService:
             "reference": eval_data.reference,
         }
 
-        observer = get_client()
-        observer.update_current_span(input=input_data)
+        try:
+            observer = get_client()
+            observer.update_current_span(input=input_data)
+        except ConnectionError as error:
+            logger.warning(
+                "langfuse.unavailable",
+                outcome="failure",
+                reason=type(error).__name__,
+                detail=str(error),
+            )
+
+            observer = None
 
         metrics = build_metrics(
             evaluator_llm,
@@ -81,7 +91,7 @@ class EvaluationService:
 
         try:
             scores = await self._get_scores(
-                eval_data=eval_data, 
+                eval_data=eval_data,
                 metrics=metrics
             )
         except ConnectionError:
@@ -97,7 +107,8 @@ class EvaluationService:
                 code="SCORING_ERROR",
             )
 
-        observer.update_current_span(output=scores)
+        if observer is not None:
+            observer.update_current_span(output=scores)
 
         return scores
 

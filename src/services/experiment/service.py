@@ -1,13 +1,14 @@
 import asyncio
-import logging
 from typing import Any
 import uuid
 
+import structlog
 from langfuse import Evaluation, get_client
 from langfuse._client.datasets import DatasetClient
 from langfuse.api.commons.errors.not_found_error import (
     NotFoundError as LangfuseNotFoundError
 )
+from langfuse.api.core.api_error import ApiError
 from src.core.exceptions import ServiceError
 from src.core.prompts.loader import load_prompt
 from src.core.settings import settings
@@ -18,7 +19,7 @@ from src.services.model_registry.service import ModelRegistryService
 from src.services.testset.utils import load_reference_map
 from src.utils.ragas import build_metrics, get_score
 
-logger = logging.getLogger(__name__)
+logger = structlog.get_logger(__name__)
 
 
 class ExperimentService:
@@ -40,35 +41,50 @@ class ExperimentService:
     def _get_or_create_dataset(
         self,
         dataset_name: str
-    ) -> DatasetClient:
-        observer = get_client()
-
+    ) -> DatasetClient | None:
         try:
-            return observer.get_dataset(name=dataset_name)
-        except LangfuseNotFoundError:
-            pass
-
-        reference_map = load_reference_map(path=dataset_name)
-
-        observer.create_dataset(name=dataset_name)
-
-        created = 0
-
-        for question, reference in reference_map.items():
-            observer.create_dataset_item(
-                dataset_name=dataset_name,
-                input=question,
-                expected_output=reference,
+            observer = get_client()
+        except ConnectionError as error:
+            logger.warning(
+                "langfuse.unavailable",
+                outcome="failure",
+                reason=type(error).__name__,
+                detail=str(error),
             )
-            created += 1
 
-        logger.info(
-            "Created %d/%d items in dataset '%s'",
-            created, len(reference_map),
-            dataset_name
-        )
+            observer = None
 
-        return observer.get_dataset(dataset_name)
+        if observer is not None:
+            try:
+                return observer.get_dataset(name=dataset_name)
+            except LangfuseNotFoundError:
+                pass
+            except ApiError:
+                return None
+
+            reference_map = load_reference_map(file_name=dataset_name)
+
+            observer.create_dataset(name=dataset_name)
+
+            created = 0
+
+            for question, reference in reference_map.items():
+                observer.create_dataset_item(
+                    dataset_name=dataset_name,
+                    input=question,
+                    expected_output=reference,
+                )
+                created += 1
+
+            logger.info(
+                "dataset.created",
+                total_items=len(reference_map),
+                dataset_name=dataset_name,
+            )
+
+            return observer.get_dataset(dataset_name)
+        else:
+            return None
 
     def _make_ragas_evaluator(self, metric):
         async def evaluator(
@@ -87,19 +103,19 @@ class ExperimentService:
 
             metric_name = metric.name
 
-            logger.info("[%s] starting evaluation", metric_name)
+            logger.info("evaluation.started", metric=metric_name)
 
             try:
                 score = await get_score(metric=metric, params=sample)
 
-                logger.info("[%s] evaluation complete", metric_name)
+                logger.info("evaluation.completed", metric=metric_name)
 
                 return Evaluation(name=metric.name, value=score)
-            except Exception as e:
+            except Exception:
                 logger.warning(
-                    "[%s] an error occured during evaluation: %s",
-                    metric_name,
-                    e
+                    "evaluation.failed",
+                    metric=metric_name,
+                    exc_info=True,
                 )
                 raise
         return evaluator
@@ -160,8 +176,9 @@ class ExperimentService:
                 ``PROMPT_NOT_FOUND``) или тестовый набор для датасета 
                 не найден (``TESTSET_NOT_FOUND``)
                 ServiceError: если недоступны модель (
-                ``EVALUATION_LLM_NOT_READY``) или эмбеддинги (
-                ``EVALUATION_EMBEDDINGS_NOT_READY``)
+                ``EVALUATION_LLM_NOT_READY``), эмбеддинги (
+                ``EVALUATION_EMBEDDINGS_NOT_READY``) или Langfuse (
+                ``LANGFUSE_UNAVAILABLE``)
                 BadRequestError: если указанные в запросе значения метрик 
                 не распознаны (``METRICS_NOT_RECOGNIZED``)
         """
@@ -187,13 +204,20 @@ class ExperimentService:
                 "EVALUATION_EMBEDDINGS_NOT_READY",
             )
 
-        dataset = self._get_or_create_dataset(dataset_name=dataset_name)
-
         metrics = build_metrics(
             eval_llm=evaluation_llm,
             eval_embeddings=evaluation_embeddings,
             requested_metrics=requested_metrics,
         )
+
+        dataset = self._get_or_create_dataset(dataset_name=dataset_name)
+
+        if dataset is None:
+            raise ServiceError(
+                503,
+                "langfuse is unavailable, dataset is not loaded/created",
+                "LANGFUSE_UNAVAILABLE",
+            )
 
         rag_task = self._make_rag_task(
             rag_pipeline=self.rag_pipeline,
