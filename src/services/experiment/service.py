@@ -8,7 +8,6 @@ from langfuse._client.datasets import DatasetClient
 from langfuse.api.commons.errors.not_found_error import (
     NotFoundError as LangfuseNotFoundError
 )
-from langfuse.api.core.api_error import ApiError
 from src.core.exceptions import ServiceError
 from src.core.locks import operation_lock
 from src.core.prompts.loader import load_prompt
@@ -60,30 +59,44 @@ class ExperimentService:
                 return observer.get_dataset(name=dataset_name)
             except LangfuseNotFoundError:
                 pass
-            except ApiError:
+            except Exception as error:
+                logger.warning(
+                    "langfuse.get_dataset",
+                    outcome="failure",
+                    reason=type(error).__name__,
+                    exc_info=True,
+                )
+
                 return None
 
             reference_map = load_reference_map(file_name=dataset_name)
 
-            observer.create_dataset(name=dataset_name)
+            try:
+                observer.create_dataset(name=dataset_name)
 
-            created = 0
+                for question, reference in reference_map.items():
+                    observer.create_dataset_item(
+                        dataset_name=dataset_name,
+                        input=question,
+                        expected_output=reference,
+                    )
 
-            for question, reference in reference_map.items():
-                observer.create_dataset_item(
+                logger.info(
+                    "dataset.created",
+                    total_items=len(reference_map),
                     dataset_name=dataset_name,
-                    input=question,
-                    expected_output=reference,
                 )
-                created += 1
 
-            logger.info(
-                "dataset.created",
-                total_items=len(reference_map),
-                dataset_name=dataset_name,
-            )
+                return observer.get_dataset(dataset_name)
+            except Exception as error:
+                logger.warning(
+                    "langfuse.create_dataset",
+                    outcome="failure",
+                    reason=type(error).__name__,
+                    exc_info=True,
+                )
 
-            return observer.get_dataset(dataset_name)
+                return None
         else:
             return None
 

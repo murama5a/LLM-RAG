@@ -6,7 +6,6 @@ from langfuse._client.datasets import DatasetClient
 from langfuse.api.commons.errors.not_found_error import (
     NotFoundError as LangfuseNotFoundError
 )
-from langfuse.api.core.api_error import ApiError
 from langfuse.experiment import EvaluatorFunction, TaskFunction
 from ragas.embeddings import BaseRagasEmbedding
 from ragas.llms import InstructorBaseRagasLLM
@@ -52,7 +51,7 @@ def test_get_or_create_dataset_langfuse_is_unavailable_returns_none(
     assert result is None
 
 
-def test_get_or_create_dataset_raises_api_error_returns_none(mocker):
+def test_get_or_create_dataset_raises_exception_returns_none(mocker):
     evaluation_mock = Mock(spec=EvaluationService)
 
     pipeline = RagPipeline(
@@ -64,11 +63,103 @@ def test_get_or_create_dataset_raises_api_error_returns_none(mocker):
     dataset_name = "definitely_existing_dataset_xyz.csv"
 
     mock_client = Mock(spec=Langfuse)
-    mock_client.get_dataset.side_effect = ApiError()
+    mock_client.get_dataset.side_effect = Exception()
 
     mocker.patch(
         "src.services.experiment.service.get_client",
         return_value=mock_client
+    )
+
+    service = ExperimentService(
+        rag_pipeline=pipeline,
+        evaluation_service=evaluation_mock,
+        model_registry_service=Mock(spec=ModelRegistryService),
+    )
+
+    result = service._get_or_create_dataset(dataset_name)
+
+    assert result is None
+
+
+def test_get_or_create_dataset_creation_raises_exception_returns_none(
+    mocker,
+):
+    evaluation_mock = Mock(spec=EvaluationService)
+
+    pipeline = RagPipeline(
+        retrieval_service=Mock(spec=RetrievalService),
+        generator_service=Mock(spec=GeneratorService),
+        evaluation_service=evaluation_mock,
+    )
+
+    dataset_name = "definitely_existing_dataset_xyz.csv"
+
+    mock_client = Mock(spec=Langfuse)
+    mock_client.get_dataset.side_effect = LangfuseNotFoundError(
+        body="not found",
+    )
+    mock_client.create_dataset.side_effect = Exception()
+
+    mocker.patch(
+        "src.services.experiment.service.get_client",
+        return_value=mock_client
+    )
+
+    testset = {
+        "question1": "reference1",
+        "question2": "reference2",
+        "question3": "reference3",
+    }
+
+    mocker.patch(
+        "src.services.experiment.service.load_reference_map",
+        return_value=testset
+    )
+
+    service = ExperimentService(
+        rag_pipeline=pipeline,
+        evaluation_service=evaluation_mock,
+        model_registry_service=Mock(spec=ModelRegistryService),
+    )
+
+    result = service._get_or_create_dataset(dataset_name)
+
+    assert result is None
+
+
+def test_get_or_create_dataset_item_creation_raises_exception_returns_none(
+    mocker,
+):
+    evaluation_mock = Mock(spec=EvaluationService)
+
+    pipeline = RagPipeline(
+        retrieval_service=Mock(spec=RetrievalService),
+        generator_service=Mock(spec=GeneratorService),
+        evaluation_service=evaluation_mock,
+    )
+
+    dataset_name = "definitely_existing_dataset_xyz.csv"
+
+    mock_client = Mock(spec=Langfuse)
+    mock_client.get_dataset.side_effect = LangfuseNotFoundError(
+        body="not found",
+    )
+    mock_client.create_dataset_item.side_effect = Exception()
+
+    mocker.patch(
+        "src.services.experiment.service.get_client",
+        return_value=mock_client
+    )
+
+    testset = {
+        "question1": "reference1",
+        "question2": "reference2",
+        "question3": "reference3",
+    }
+
+    mocker.patch(
+        "src.services.experiment.service.load_reference_map",
+        return_value=testset
     )
 
     service = ExperimentService(

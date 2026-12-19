@@ -37,7 +37,7 @@ async def service_error_handler(request: Request, error: ServiceError):
 
 
 @app.exception_handler(Exception)
-async def global_exception_handler(request: Request):
+async def global_exception_handler(request: Request, error: Exception):
     logger.exception(
         "unhandled_exception",
         path=request.url.path,
