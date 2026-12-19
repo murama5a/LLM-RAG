@@ -387,6 +387,8 @@ sqlalchemy==2.1.10
     #   langchain-community
 starlette==1.10.0
     # via fastapi
+structlog==26.1.0
+    # via -r requirements.in
 sympy==1.14.0
     # via torch
 tenacity==9.2.1

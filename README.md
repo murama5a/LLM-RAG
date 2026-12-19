@@ -6,7 +6,7 @@ RAG Knowledge Assistant Service - сервис для поиска информ�
 
 Сервис содержит в себе:
 - модель `qwen3:8b` для генерации ответов + эмбеддинги `nomic-embed-text` с префиксами `search_document:` / `search_query:`
-- reranker: `cross-encoder ms-marco-MiniLM-L-6-v2`
+- reranker: `BAAI/bge-reranker-v2-m3`
 - модель `qwen2.5:14b` для оценки ответов + эмбеддинги `BAAI/bge-m3`
 
 RAG построен по следующей схеме:
@@ -95,28 +95,35 @@ pip install -r requirements.txt
 `./config/.env` должен иметь следующую структуру:
 
 ```env
-#ollama
+# - Docker: http://host.docker.internal:11434
+# - Local:  http://localhost:11434
 OLLAMA_BASE_URL="http://host.docker.internal:11434"
 
-#huggingface
+# Hugging Face token (https://huggingface.co/settings/tokens)
 HF_TOKEN="your_huggingface_token"
 
-#langfuse
+# Langfuse (https://cloud.langfuse.com → Settings → API Keys)
 LANGFUSE_SECRET_KEY="your_secret_key"
 LANGFUSE_PUBLIC_KEY="your_public_key"
 LANGFUSE_BASE_URL="https://cloud.langfuse.com"
 LANGFUSE_TIMEOUT=2
 
 #prompts
-ACTIVE_PROMPT="chat.yaml"
+#src/core/prompts/
+ACTIVE_PROMPT="chat"
+
+#testsets
+#ground_truth/
+ACTIVE_TESTSET="testset"
 ```
 Конфигурационный файл **обязательно** должен содержать следующие поля:
- - `OLLAMA_BASE_URL`: необходимо для запуска сервиса из docker-контейнера (для локальных запусков можно исключить из конфига, будет использоваться дефолтное значение из `settings`)
- - `LANGFUSE_SECRET_KEY`, `LANGFUSE_PUBLIC_KEY`, `LANGFUSE_BASE_URL`, `LANGFUSE_TIMEOUT`: необходимы для работы Langfuse
+ - `OLLAMA_BASE_URL`: для запуска сервиса из docker-контейнера (для локальных запусков можно исключить из конфига, будет использоваться значение по умолчанию из `settings`)
+ - `LANGFUSE_SECRET_KEY`, `LANGFUSE_PUBLIC_KEY`, `LANGFUSE_BASE_URL`, `LANGFUSE_TIMEOUT`: для работы Langfuse
  > Для Langfuse SDK v5 используется `LANGFUSE_BASE_URL` (параметр `LANGFUSE_HOST` можно не указывать, начиная с Langfuse SDK v4). Для облачной версии - https://cloud.langfuse.com, для self-hosted — адрес вашего хоста \
  > `LANGFUSE_TIMEOUT` — таймаут (в секундах) для `auth_check()` в `/health`. Если Langfuse недоступен, healthcheck не будет висеть дольше указанного времени
- - `ACTIVE_PROMPT`: необходимо для генеративной LLM
- - `HF_TOKEN`: необходим для доступа к ресурсам платформы Hugging Face
+ - `ACTIVE_PROMPT`: для генеративной LLM
+ - `ACTIVE_TESTSET`: для оценки ответа генеративной LLM (референс)
+ - `HF_TOKEN`: для доступа к ресурсам платформы Hugging Face
 
 ## Запуск
 
@@ -126,7 +133,7 @@ fastapi run src/main.py
 ```
 или
 ```sh
-uvicorn --app-dir src/ main:app
+uvicorn src.main:app
 ```
 
 ## Docker
@@ -419,13 +426,13 @@ curl -X POST http://127.0.0.1:8000/api/v1/query \
   -d '{"question": "ваш вопрос", "reasoning": true}'
 ```
 
-В запрос также в качестве параметра можно передать промпт в формате `your_prompt.yaml`, чтобы использовать его в качестве основного при генерации ответа. Если промпт в запросе явно не указан - по умолчанию используется тот, что указан в `.env` в качестве `ACTIVE_PROMPT`.
+В запрос также в качестве параметра можно передать имя промпта, чтобы использовать его в качестве основного при генерации ответа. Если промпт в запросе явно не указан - по умолчанию используется тот, что указан в `.env` в качестве `ACTIVE_PROMPT`.
 
 #### Пример запроса (cURL):
 ```bash
 curl -X POST http://127.0.0.1:8000/api/v1/query \
   -H "Content-Type: application/json" \
-  -d '{"question": "ваш вопрос", "prompt": "your_prompt.yaml"}'
+  -d '{"question": "ваш вопрос", "prompt": "your_prompt"}'
 ```
 
 #### Пример ответа (`200 OK`):
@@ -531,13 +538,13 @@ curl -X POST http://127.0.0.1:8000/api/v1/eval/run \
 * **POST** `/eval/experiment`
 * **Описание:** запускает эксперимет в Langfuse на основе заданного датасета
 
-Если датасет предварительно не загружен в Langfuse, то он генерируется автоматически на основе тестового набора. Название датасета указывается в формате `dataset_name.csv` и полностью совпадает с названием тестового набора, который будет выбран в качестве основы для его генерации (в случае, если датасет не загружен)
+Если датасет предварительно не загружен в Langfuse, то он генерируется автоматически на основе тестового набора. Название датасета полностью совпадает с названием тестового набора, который будет выбран в качестве основы для его генерации (в случае, если датасет не загружен)
 
 #### Пример запроса (cURL):
 ```bash
 curl -X POST http://127.0.0.1:8000/api/v1/eval/experiment \
   -H "Content-Type: application/json" \
-  -d '{"dataset": "dataset_name.csv"}'
+  -d '{"dataset": "dataset_name"}'
 ```
 
 В запрос также в качестве параметров можно передать промпт и список метрик. Если промпт и метрики явно не указаны - эксперимент будет запущен с промптом, указанным в `.env` в качестве `ACTIVE_PROMPT` и оценка будет произведена согласно полному набору метрик.
@@ -547,8 +554,8 @@ curl -X POST http://127.0.0.1:8000/api/v1/eval/experiment \
 curl -X POST http://127.0.0.1:8000/api/v1/eval/experiment \
   -H "Content-Type: application/json" \
   -d '{
-        "dataset": "dataset_name.csv",
-        "prompt": "your_prompt.yaml",
+        "dataset": "dataset_name",
+        "prompt": "your_prompt",
         "metrics": ["context_recall"]
       }'
 ```
@@ -565,7 +572,7 @@ curl -X POST http://127.0.0.1:8000/api/v1/eval/experiment \
 #### Пример ответа (`404 Not Found`):
 ```json
 {
-    "detail": "testset not found: non_existing_testset_name.csv",
+    "detail": "testset not found: non_existing_testset_name",
     "code": "TESTSET_NOT_FOUND"
 }
 ```
