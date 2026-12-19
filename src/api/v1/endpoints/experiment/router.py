@@ -10,6 +10,7 @@ from src.api.v1.dto.experiment import (
 )
 from src.core.dependencies import ExperimentServiceDep
 from src.core.exceptions import ServiceError
+from src.core.locks import operation_lock
 from src.core.settings import settings
 from src.utils.formatter import format_datetime
 
@@ -43,15 +44,16 @@ def run_experiment(
 
     dataset_name = body.dataset or settings.active_testset
 
-    try:
-        experiment_data = experiment_service.prepare_experiment_data(
-            dataset_name=dataset_name,
-            requested_metrics=body.metrics,
-            prompt=body.prompt,
-            reasoning=body.reasoning,
-        )
-    except ServiceError:
-        raise
+    with operation_lock:
+        try:
+            experiment_data = experiment_service.prepare_experiment_data(
+                dataset_name=dataset_name,
+                requested_metrics=body.metrics,
+                prompt=body.prompt,
+                reasoning=body.reasoning,
+            )
+        except ServiceError:
+            raise
 
     run_name = experiment_data.run_name
 

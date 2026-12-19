@@ -15,6 +15,7 @@ from src.core.dependencies import (
     TestsetServiceDep,
 )
 from src.core.exceptions import ServiceError
+from src.core.locks import operation_lock
 from src.utils.formatter import format_datetime
 
 logger = structlog.get_logger(__name__)
@@ -57,13 +58,14 @@ def query(
 
         observer = None
 
-    rag_data = rag_pipeline.run(
-        question=body.question,
-        top_k_final=settings.reranking.top_k_final,
-        top_k_retrieve=settings.retrieval.top_k_retrieve,
-        reasoning=body.reasoning,
-        prompt=body.prompt,
-    )
+    with operation_lock:
+        rag_data = rag_pipeline.run(
+            question=body.question,
+            top_k_final=settings.reranking.top_k_final,
+            top_k_retrieve=settings.retrieval.top_k_retrieve,
+            reasoning=body.reasoning,
+            prompt=body.prompt,
+        )
 
     evaluation_buffer.put(
         key=rag_data.request_id,

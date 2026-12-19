@@ -3,6 +3,7 @@ from fastapi import APIRouter
 from src.api.v1.dto.index import IndexRebuildRequest, IndexRebuildResponse
 from src.api.v1.dto.error import ErrorResponse
 from src.core.dependencies import VectorstoreServiceDep
+from src.core.locks import operation_lock
 from src.core.settings import settings
 
 router = APIRouter(prefix="/index", tags=["index"])
@@ -23,11 +24,12 @@ def rebuild_index(
     chunk_size = body.chunk_size or settings.chunking.chunk_size
     chunk_overlap = body.chunk_overlap or settings.chunking.chunk_overlap
 
-    vectorstore_data = vectorstore_service.build_index(
-        chunk_size=chunk_size,
-        chunk_overlap=chunk_overlap,
-        batch_size=body.batch_size,
-    )
+    with operation_lock:
+        vectorstore_data = vectorstore_service.build_index(
+            chunk_size=chunk_size,
+            chunk_overlap=chunk_overlap,
+            batch_size=body.batch_size,
+        )
 
     ingestion_data = vectorstore_data.ingestion_data
 

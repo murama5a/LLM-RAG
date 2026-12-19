@@ -27,6 +27,7 @@ logger = structlog.get_logger(__name__)
 
 class ModelRegistryService:
     def __init__(self):
+        self._ollama_client = ollama.Client(host=settings.ollama_base_url)
         self._available_models = self._get_available_ollama_models()
         self._generation_llm = self._get_generation_llm()
         self._evaluation_llm = self._get_evaluation_llm()
@@ -56,7 +57,7 @@ class ModelRegistryService:
 
     def _get_available_ollama_models(self):
         try:
-            return ollama.list()['models']
+            return self._ollama_client.list()['models']
         except ConnectionError:
             return None
 
@@ -229,7 +230,7 @@ class ModelRegistryService:
         model_name: str,
     ) -> dict[str, Any] | None:
         try:
-            response = ollama.show(model=model_name)
+            response = self._ollama_client.show(model=model_name)
         except ConnectionError:
             return None
 

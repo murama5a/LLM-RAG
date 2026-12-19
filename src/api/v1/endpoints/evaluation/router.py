@@ -1,3 +1,4 @@
+import asyncio
 from datetime import datetime, timezone
 
 import structlog
@@ -12,6 +13,7 @@ from src.core.dependencies import (
     RagPipelineDep,
 )
 from src.core.exceptions import ServiceError
+from src.core.locks import operation_lock
 from src.core.settings import settings
 from src.utils.formatter import format_datetime
 
@@ -53,21 +55,26 @@ async def run_evaluation(
 
         observer = None
 
-    request_id = body.request_id
+    query_request_id = body.request_id
     metrics = body.metrics
 
-    evaluated_data = evaluation_buffer.get(request_id)
+    evaluated_data = evaluation_buffer.get(query_request_id)
 
     logger.info(
         "evaluation.run_started",
-        query_request=request_id,
+        evaluated_request_id=query_request_id,
         metrics=metrics,
     )
 
-    evaluation_data = await rag_pipeline.run_evaluation(
-        evaluated_data=evaluated_data,
-        metrics=metrics,
-    )
+    await asyncio.to_thread(operation_lock.acquire)
+
+    try:
+        evaluation_data = await rag_pipeline.run_evaluation(
+            evaluated_data=evaluated_data,
+            metrics=metrics,
+        )
+    finally:
+        operation_lock.release()
 
     scores = evaluation_data.scores
 
@@ -95,7 +102,7 @@ async def run_evaluation(
     )
 
     return EvalResponse(
-        request_id=request_id,
+        request_id=query_request_id,
         judge_model=settings.llm.evaluation.model,
         evaluated_at=format_datetime(datetime.now(timezone.utc)),
         metrics=build_metrics(scores=scores)

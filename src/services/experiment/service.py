@@ -10,6 +10,7 @@ from langfuse.api.commons.errors.not_found_error import (
 )
 from langfuse.api.core.api_error import ApiError
 from src.core.exceptions import ServiceError
+from src.core.locks import operation_lock
 from src.core.prompts.loader import load_prompt
 from src.core.settings import settings
 from src.pipelines.rag.service import RagPipeline
@@ -239,4 +240,9 @@ class ExperimentService:
         )
 
     async def run_experiment_async(self, dataset, **kwargs) -> None:
-        await asyncio.to_thread(dataset.run_experiment, **kwargs)
+        await asyncio.to_thread(operation_lock.acquire)
+
+        try:
+            await asyncio.to_thread(dataset.run_experiment, **kwargs)
+        finally:
+            operation_lock.release()

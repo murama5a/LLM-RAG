@@ -8,6 +8,7 @@ from src.api.v1.dto.testset import (
     TestsetGenerateResponse,
 )
 from src.core.dependencies import TestsetServiceDep
+from src.core.locks import operation_lock
 from src.utils.formatter import format_datetime
 
 router = APIRouter(prefix="/testset", tags=["testset"])
@@ -25,11 +26,12 @@ def generate_testset(
     body: TestsetGenerateRequest,
     testset_service: TestsetServiceDep,
 ):
-    testset_service.generate_reference_map(
-        path=body.testset_name,
-        chunks_range=body.chunks_range,
-        testset_size=body.testset_size,
-    )
+    with operation_lock:
+        testset_service.generate_reference_map(
+            path=body.testset_name,
+            chunks_range=body.chunks_range,
+            testset_size=body.testset_size,
+        )
 
     return TestsetGenerateResponse(
         status="created",
