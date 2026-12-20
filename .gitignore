@@ -4,7 +4,11 @@ __pycache__/
 .mypy_cache/
 .cache/
 .pytest_cache/
-data/
+data/*
+!data/.gitkeep
+ground_truth/*
+!ground_truth/.gitkeep
+!ground_truth/testset.csv.example
 faiss_local/
 .vscode
 *.csv

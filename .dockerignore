@@ -1,12 +1,12 @@
 virenv/
 venv/
 .venv/
-docker/
 src/config/.env
 __pycache__/
 .pytest_cache/
 .cache/
 faiss_local/
+ground_truth/
 data/
 .mypy_cache/
 .git/

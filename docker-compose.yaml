@@ -13,3 +13,4 @@ services:
       - ./data:/app/data
       - ./faiss_local:/app/faiss_local
       - ./.cache:/app/.cache
+      - ./ground_truth:/app/ground_truth
